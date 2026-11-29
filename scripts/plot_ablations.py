@@ -127,6 +127,9 @@ def load_run(run_dir: Path) -> tuple[list[dict], list[str], dict]:
     run_config = json.loads((run_dir / "run_config.json").read_text())
     ablations: dict[str, dict] = dict(run_config["ablations"])
     baseline: dict = run_config["baseline"]
+    # Overrides every config shares (e.g. the oracle's controller in a stage 0 run) are not swept: drop them.
+    shared = {k: v for k, v in next(iter(ablations.values())).items() if all(o.get(k) == v for o in ablations.values())}
+    ablations = {n: {k: v for k, v in o.items() if k not in shared} for n, o in ablations.items()}
     params = list(dict.fromkeys(k for overrides in ablations.values() for k in overrides))
 
     with open(run_dir / "episodes.csv") as f:
@@ -575,6 +578,7 @@ def plot_secondary(configs: list[dict], task: str, path: Path) -> None:
     metrics = [
         ("first_contact_time", "first contact (s)\nepisodes that touched"),
         ("final_belief_err", "final CoM error (m)" if task == "com" else "final belief error (m)"),
+        ("final_pos_err", "final distance to goal (m)"),
         ("identify_time", "time to identify (s)\nbelief std < info gate"),
         ("final_yaw_err", "final angle error (rad)"),
         ("final_com_err", "final CoM error (m)"),
@@ -679,7 +683,7 @@ def main() -> None:
     configs, params, run_config = load_run(run_dir)
     configs = summarize(configs)
     baseline = run_config["baseline"]
-    axes = grid_axes(configs, params)
+    axes = None if run_config.get("stage") == 3 else grid_axes(configs, params)  # stage 3 has no parameter grid
     git = run_config.get("git", {})
     title = (
         f"{run_dir.name}: {len(configs)} configs x {configs[0]['n']} seeds, {run_config['duration']:g} s episodes "
@@ -708,7 +712,8 @@ def main() -> None:
             plot_success_grid(configs, axes, baseline, fig_dir / "success.png")
         else:
             plot_success_bars(configs, fig_dir / "success.png")
-        plot_main_effects(configs, params, baseline, factorial, fig_dir / "main_effects.png")
+        if params:  # nothing to show for a run of one config (e.g. --only baseline)
+            plot_main_effects(configs, params, baseline, factorial, fig_dir / "main_effects.png")
     plot_seed_outcomes(configs, fig_dir / "seed_outcomes.png")
     plot_secondary(configs, key, fig_dir / "secondary_metrics.png")
 

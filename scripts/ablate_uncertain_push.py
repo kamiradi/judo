@@ -9,6 +9,7 @@ Three tasks, chosen with --task:
 
 Read this file top to bottom:
     BASELINE / COM_BASELINE / POS_COM_BASELINE  - the reference settings every ablation is compared against.
+    POS_COM_STAGE_0                             - a control check with the oracle before tuning (pos_com only).
     STAGE_1 / COM_STAGE_1 / POS_COM_STAGE_1     - one parameter changed at a time from the baseline.
     STAGE_2 / COM_STAGE_2 / POS_COM_STAGE_2     - a small grid over the parameters that mattered most in stage 1.
     STAGE_3 (and the CoM / pos_com stage 3)      - the tuned method against baselines (scripts/baselines*/).
@@ -22,6 +23,8 @@ Usage (from the repo root, inside the pixi shell):
     python scripts/ablate_uncertain_push.py --stage 2 --seeds 20           # 18 grid cells x 20 seeds
     python scripts/ablate_uncertain_push.py --task com --stage 1           # CoM task
     python scripts/ablate_uncertain_push.py --task pos_com --stage 3 --only ours --only oracle --only blind --seeds 1
+    python scripts/ablate_uncertain_push.py --task pos_com --stage 0                 # oracle control check (15 s)
+    python scripts/ablate_uncertain_push.py --task pos_com --stage 0 --only baseline --duration 30
 
 Output, in out/ablations/<timestamp>_<task>_stage<N>/:
     run_config.json          baseline, ablations, seeds, duration, git commit
@@ -277,6 +280,28 @@ POS_COM_BASELINE = {
     "optimizer.temperature": 0.05,
 }
 
+POS_COM_STAGE_3 = baseline_ablations("baselines_pos_com")
+
+# Stage 0: a control check before tuning, with the oracle (true position and CoM), so estimation is out of the loop.
+# Turning the cart once it is at the goal is slow: the pusher-proximity term pulls the pusher to the point behind the
+# cart on the cart-goal line (a planning aid from plain cylinder_push, whose goal has no angle), which works against
+# the off-centre pushes that turn the cart. Is the limit the episode length, the proximity term, or the horizon?
+#   time       run "baseline" with --duration 30 as well as the default 15
+#   proximity  weaken / drop the pull to the point behind the cart
+#   horizon    without the pull, can a longer look-ahead find the wide turning manoeuvre on its own?
+# "baseline" is the oracle at the defaults; every variant is the oracle with one more change.
+POS_COM_ORACLE = dict(POS_COM_STAGE_3)["oracle"]
+POS_COM_STAGE_0 = [
+    ("baseline", POS_COM_ORACLE),
+    *[
+        (name, {**POS_COM_ORACLE, **overrides})
+        for name, overrides in [
+            *sweep("task.w_pusher_proximity", [0.0, 0.5]),
+            *grid({"task.w_pusher_proximity": [0.0], "controller.horizon": [2.0]}),
+        ]
+    ],
+]
+
 # Stage 1: one parameter at a time. The priors (prior_sigma, com_radius) and the success test (yaw_tol) define the
 # experiment and are not tuned. The K x M splits keep ~480 rollouts per planning step (baseline 48 x 10).
 POS_COM_ROLLOUT_SPLITS = {"32x15": (32, 15), "96x5": (96, 5)}
@@ -300,7 +325,7 @@ POS_COM_STAGE_1 = [
 # Stage 2: fill in after stage 1 (a grid over the stage 1 movers, crossed with the K x M split).
 POS_COM_STAGE_2: list[tuple[str, dict]] = []
 
-POS_COM_STAGES = {1: POS_COM_STAGE_1, 2: POS_COM_STAGE_2, 3: baseline_ablations("baselines_pos_com")}
+POS_COM_STAGES = {0: POS_COM_STAGE_0, 1: POS_COM_STAGE_1, 2: POS_COM_STAGE_2, 3: POS_COM_STAGE_3}
 
 
 # ---------------------------------------------------------------------------------------------------------------- #
@@ -802,7 +827,7 @@ def main() -> None:
     """Run every (ablation, seed) pair in parallel and write the logs."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--task", choices=sorted(TASKS), default="position", help="which uncertain push task")
-    parser.add_argument("--stage", type=int, choices=[1, 2, 3], default=1)
+    parser.add_argument("--stage", type=int, choices=[0, 1, 2, 3], default=1, help="0: pos_com oracle control check")
     parser.add_argument("--seeds", type=int, default=10, help="seeds 0..N-1 for every ablation")
     parser.add_argument("--duration", type=float, default=15.0, help="episode length in sim seconds")
     parser.add_argument("--steps-per-plan", type=int, default=2, help=f"re-plan every N sim steps (dt = {SIM_DT} s)")
@@ -813,6 +838,7 @@ def main() -> None:
 
     setup = TASKS[args.task]
     check_baseline(setup)
+    assert args.stage in setup.stages, f"The {args.task} task has no stage {args.stage}."
     ablations = dict(setup.stages[args.stage])
     assert ablations, f"Stage {args.stage} of the {args.task} task is empty: fill it in after the previous stage."
     if args.only:

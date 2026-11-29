@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uncertain Pos–CoM Cylinder Push</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Space+Grotesk:wght@500;600&display=swap">
+<script>
+  window.MathJax = {
+    loader: { load: [] },
+    tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] },
+    svg: { fontCache: "global" },
+    options: { enableMenu: false }
+  };
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg-full.js"></script>
+<style>
+  /* Layout: technical note. Sticky step index on wide screens, one reading column; position terms in the belief
+     orange, CoM terms in the belief wine, matching the viewer. */
+  :root {
+    --bg: #f5f7f7;
+    --surface: #ffffff;
+    --fg: #16201f;
+    --muted: #55625f;
+    --rule: #d6dedc;
+    --accent: #17706f;
+    --pos: #b55f00;
+    --pos-soft: #fff1e0;
+    --com: #882255;
+    --com-soft: #f8e9f0;
+    --note-soft: #e7f2f1;
+    --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e1413; --surface: #151d1c; --fg: #e2e9e7; --muted: #9caaa7; --rule: #2a3533;
+      --accent: #5cbcba; --pos: #ffa94d; --pos-soft: #2e2213; --com: #e07fab; --com-soft: #2c1823;
+      --note-soft: #15292a; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e1413; --surface: #151d1c; --fg: #e2e9e7; --muted: #9caaa7; --rule: #2a3533;
+    --accent: #5cbcba; --pos: #ffa94d; --pos-soft: #2e2213; --com: #e07fab; --com-soft: #2c1823;
+    --note-soft: #15292a; color-scheme: dark;
+  }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  .page {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding-block: 2.5rem 4rem;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+  @media (min-width: 960px) {
+    .page { grid-template-columns: 210px minmax(0, 1fr); }
+    .toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1.5rem); align-self: start; }
+  }
+  main { min-width: 0; max-width: 46rem; display: grid; gap: 3rem; }
+  h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.2; margin: 0; }
+  h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); font-weight: 600; letter-spacing: -0.01em; }
+  h2 { font-size: 1.4rem; font-weight: 600; display: flex; gap: 0.6rem; align-items: baseline; flex-wrap: wrap; }
+  h3 { font-size: 1.02rem; font-weight: 600; }
+  p { margin: 0; }
+  a { color: var(--accent); }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+  .eyebrow {
+    font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  header.intro { display: grid; gap: 1rem; }
+  .lede { color: var(--muted); font-size: 1.06rem; max-width: 40rem; }
+
+  .toc { font-size: 0.88rem; }
+  .toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; counter-reset: s; }
+  .toc a { color: var(--muted); text-decoration: none; display: flex; gap: 0.5rem; }
+  .toc a:hover { color: var(--fg); }
+  .toc .n { font-family: var(--font-mono); color: var(--accent); min-width: 1.4rem; font-variant-numeric: tabular-nums; }
+  .toc .title { font-family: var(--font-display); font-weight: 600; color: var(--fg); margin-bottom: 0.6rem; }
+
+  section { display: grid; gap: 1rem; scroll-margin-top: 1.5rem; }
+  section > h2 .num { font-family: var(--font-mono); font-size: 0.95rem; color: var(--accent); font-weight: 500; }
+  .tag {
+    font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 0.1rem 0.45rem; border-radius: 3px; font-weight: 500; align-self: center;
+  }
+  .tag.pos { color: var(--pos); background: var(--pos-soft); }
+  .tag.com { color: var(--com); background: var(--com-soft); }
+  .tag.both { color: var(--accent); background: var(--note-soft); }
+
+  .glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.75rem; }
+  .glance div { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 0.8rem 0.9rem; }
+  .glance dt { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+  .glance dd { margin: 0.25rem 0 0; }
+  .glance dl { margin: 0; }
+
+  .eq {
+    background: var(--surface); border: 1px solid var(--rule); border-radius: 6px;
+    padding: 0.4rem 1rem; overflow-x: auto; min-width: 0;
+  }
+  mjx-container[display="true"] { margin: 0.6rem 0 !important; max-width: 100%; }
+  mjx-container { color: var(--fg); }
+
+  dl.terms {
+    margin: 0; display: grid; grid-template-columns: minmax(4.5rem, max-content) minmax(0, 1fr);
+    gap: 0.45rem 1rem; font-size: 0.95rem;
+  }
+  dl.terms dt { text-align: right; }
+  dl.terms dd { margin: 0; color: var(--fg); }
+  .def { color: var(--muted); font-family: var(--font-mono); font-size: 0.82rem; white-space: nowrap; }
+  .where { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+  .code {
+    border-left: 3px solid var(--accent); padding: 0.55rem 0.9rem; background: var(--note-soft);
+    border-radius: 0 6px 6px 0; display: grid; gap: 0.3rem; font-size: 0.86rem;
+  }
+  .code .where { color: var(--accent); }
+  .code ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.2rem; }
+  .code li { min-width: 0; overflow-wrap: anywhere; }
+  code { font-family: var(--font-mono); font-size: 0.86em; }
+  .code code { color: var(--fg); }
+  .code .fn { color: var(--muted); }
+
+  .aside {
+    border: 1px solid var(--rule); background: var(--surface); border-radius: 6px; padding: 0.9rem 1rem;
+    display: grid; gap: 0.5rem; font-size: 0.95rem;
+  }
+  .aside h3 { font-size: 0.95rem; }
+
+  .flow { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 0.75rem; }
+  .flow pre.mermaid { margin: 0; background: transparent; }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+  th, td { text-align: left; padding: 0.45rem 0.75rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+  tr:last-child td { border-bottom: 0; }
+  td.v { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td code { white-space: nowrap; }
+  tbody th { font-family: var(--font-display); text-transform: none; letter-spacing: 0; color: var(--fg); font-size: 0.85rem; background: var(--bg); }
+
+  ul.plain { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
+  footer { color: var(--muted); font-size: 0.85rem; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? "dark" : "neutral" });
+</script>
+</head>
+<body>
+
+<div class="page">
+  <nav class="toc" aria-label="Steps">
+    <div class="title">Steps</div>
+    <ol>
+      <li><a href="#overview"><span class="n">0</span>Overview and notation</a></li>
+      <li><a href="#scene"><span class="n">1</span>Scene and dynamics</a></li>
+      <li><a href="#start"><span class="n">2</span>Start state and priors</a></li>
+      <li><a href="#obs"><span class="n">3</span>Observations</a></li>
+      <li><a href="#belief"><span class="n">4</span>Factored belief</a></li>
+      <li><a href="#posfilter"><span class="n">5</span>Position filter</a></li>
+      <li><a href="#gate"><span class="n">6</span>The gate</a></li>
+      <li><a href="#comfilter"><span class="n">7</span>CoM filter</a></li>
+      <li><a href="#rollouts"><span class="n">8</span>Hypotheses and rollouts</a></li>
+      <li><a href="#objective"><span class="n">9</span>Planning objective</a></li>
+      <li><a href="#mppi"><span class="n">10</span>MPPI update</a></li>
+      <li><a href="#success"><span class="n">11</span>Success and time limit</a></li>
+      <li><a href="#params"><span class="n">A</span>Parameter reference</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header class="intro">
+      <span class="eyebrow">judo · uncertain_pos_com_cylinder_push</span>
+      <h1>Uncertain Pos–CoM Cylinder Push</h1>
+      <p class="lede">A pusher has to bring a cart to a goal position and angle when it knows neither where the cart is nor where the cart's centre of mass (CoM) sits. This page walks through the setup in the order it runs: physics, priors, observations, the gated two-part filter, and the belief-aware MPPI planner. Each step gives the equations, defines every term with its default, and points to the code.</p>
+      <p class="lede" style="font-size:0.9rem">Code references are to branch <code>calum/uncertain-cylinder-push</code> at commit <code>b7909cb</code>; line numbers point to the function definitions.</p>
+    </header>
+
+    <!-- 0 -->
+    <section id="overview">
+      <h2><span class="num">0</span>Overview and notation</h2>
+      <div class="glance">
+        <div><dl><dt>Latent</dt><dd>Cart position and velocity \((c, v)\) <span class="tag pos">position</span><br>CoM offset \(\theta\) in the cart frame <span class="tag com">CoM</span></dd></dl></div>
+        <div><dl><dt>Observed</dt><dd>Pusher state (exact), touch \((y, q)\), IMU yaw and yaw rate \((\tilde\psi, \tilde{\dot\psi})\)</dd></dl></div>
+        <div><dl><dt>Goal</dt><dd>\(\lVert c - c^\star\rVert \lt 0.3\) m and \(\lvert\psi - \psi^\star\rvert \lt 0.1\) rad, at any moment within 15 s</dd></dl></div>
+        <div><dl><dt>Compute per plan</dt><dd>48 control sequences × 10 belief pairs = 480 rollouts of 1 s, re-planned every 0.04 s</dd></dl></div>
+      </div>
+      <p>One cycle of the loop, from the simulator's step to the next control:</p>
+      <div class="flow">
+<pre class="mermaid">
+flowchart LR
+  S["Simulator<br/>true c, θ*"] -->|"touch y, q<br/>IMU ψ, ψ̇<br/>pusher p"| P["Position filter<br/>contact energy"]
+  P --> G{"Gate<br/>s_c &lt; ℓ ?"}
+  G -->|open| C["CoM filter<br/>yaw-dynamics energy"]
+  G -->|closed| H
+  C --> H["Draw M pairs<br/>(c_m, v_m), θ_m"]
+  H --> R["K × M rollouts"]
+  R --> J["Reward + gated<br/>info gains"]
+  J --> M["MPPI average"]
+  M -->|"pusher target u"| S
+</pre>
+      </div>
+      <dl class="terms">
+        <dt>\(p\)</dt><dd>Pusher centre in the plane (m); known exactly (proprioception).</dd>
+        <dt>\(c,\ v\)</dt><dd>Cart centre and its planar velocity. Never observed.</dd>
+        <dt>\(\psi\)</dt><dd>Cart yaw (rad). Observed with noise by the IMU.</dd>
+        <dt>\(\theta\)</dt><dd>CoM offset of the cart in its own frame (m, 2-D). The true value is \(\theta^\star\).</dd>
+        <dt>\(u\)</dt><dd>Control: the pusher's target position (m, 2-D), tracked by a position actuator.</dd>
+        <dt>\(c^\star,\ \psi^\star\)</dt><dd>Goal position \((0, 0)\) and goal yaw \(0\).</dd>
+        <dt>\(b(\cdot)\)</dt><dd>Belief; \(w_i\) are position-particle weights, \(\omega_j\) CoM-particle weights.</dd>
+        <dt>\(s_c,\ s_\theta\)</dt><dd>Belief spreads \(\sqrt{\operatorname{tr}\operatorname{Cov}}\) of position and CoM (m).</dd>
+      </dl>
+    </section>
+
+    <!-- 1 -->
+    <section id="scene">
+      <h2><span class="num">1</span>Scene and dynamics</h2>
+      <p>Two discs on a floor. The pusher floats in the plane; the cart slides and turns on the floor with friction. The state is the MuJoCo state</p>
+      <div class="eq">\[
+        x = (q, \dot q),\qquad q = (p_x,\ p_y,\ c_x,\ c_y,\ z,\ \psi) \in \mathbb{R}^6 ,
+      \]</div>
+      <p>and one physics step under a CoM hypothesis \(\theta\) is</p>
+      <div class="eq">\[
+        x_{t+1} = f_\theta(x_t, u_t),\qquad F_{\text{pusher}} = k_p\,(u_t - p_t).
+      \]</div>
+      <dl class="terms">
+        <dt>\(f_\theta\)</dt><dd>MuJoCo step with the cart's CoM at offset \(\theta\) (body frame). Elliptic friction cone. <span class="def">Δt = 0.02 s</span></dd>
+        <dt>\(k_p\)</dt><dd>Position-actuator gain on each pusher axis; no damping term. <span class="def">10 N/m, ctrl ±10 m</span></dd>
+        <dt>\(r,\ r_p\)</dt><dd>Cart and pusher radii. <span class="def">0.25 m each</span></dd>
+        <dt>\(m\)</dt><dd>Cart mass; inertia is that of a uniform cylinder and stays fixed (only the CoM location is uncertain). <span class="def">1 kg</span></dd>
+        <dt>\(\mu_{pc},\ \mu_{f}\)</dt><dd>Sliding friction, pusher–cart and cart–floor. MuJoCo takes the larger of the two geoms' values. <span class="def">0.5, 0.2</span></dd>
+      </dl>
+      <p>Setting a CoM hypothesis writes \(\theta\) into the cart body's inertial offset and calls <code>mj_setConst</code>. The cart is compiled with a 1 mm offset so MuJoCo keeps the slide–yaw coupling in the mass matrix; with the CoM exactly at the origin, later offsets would be silently ignored.</p>
+      <div class="code"><span class="where">Code</span><ul>
+        <li><code>judo/tasks/uncertain_com_cylinder_push.py:130</code> <span class="fn">_process_spec: floor, joints, friction, inertia</span></li>
+        <li><code>judo/tasks/uncertain_com_cylinder_push.py:48</code> <span class="fn">set_com</span>, <code>:45</code> <span class="fn">BASE_COM_OFFSET</span></li>
+        <li><code>judo/models/xml/cylinder_push.xml</code> <span class="fn">timestep, actuators, geometry</span></li>
+      </ul></div>
+    </section>
+
+    <!-- 2 -->
+    <section id="start">
+      <h2><span class="num">2</span>Start state and priors</h2>
+      <p>Each episode draws a start, a true CoM and a noisy prior mean for the cart position:</p>
+      <div class="eq">\[
+        \begin{aligned}
+        p_0 &amp;= (\cos\varphi_1,\ \sin\varphi_1), \quad c_0 = 2\,(\cos\varphi_2,\ \sin\varphi_2), \quad \varphi_{1,2} \sim \mathcal U(0, 2\pi),\quad \psi_0 \sim \mathcal U(-\pi, \pi),\\
+        \theta^\star &amp;\sim \mathcal U(\mathcal D_\rho), \qquad \mu_0 = c_0 + \sigma_0\,\varepsilon,\quad \varepsilon \sim \mathcal N(0, I).
+        \end{aligned}
+      \]</div>
+      <p>The controller's belief starts from these priors:</p>
+      <div class="eq">\[
+        c_i \sim \mathcal N(\mu_0,\ \sigma_0^2 I),\quad v_i = 0,\quad w_i = \tfrac1N;
+        \qquad \theta_j \sim \mathcal U(\mathcal D_\rho),\quad \omega_j = \tfrac1{N_\theta}.
+      \]</div>
+      <dl class="terms">
+        <dt>\(\mathcal D_\rho\)</dt><dd>Disk of radius \(\rho\) around the cart's geometric centre (uniform in area). <span class="def">ρ = com_radius = 0.15 m</span></dd>
+        <dt>\(\sigma_0\)</dt><dd>Prior position spread; also the error scale of the prior mean \(\mu_0\). <span class="def">prior_sigma = 0.5 m</span></dd>
+        <dt>\(N,\ N_\theta\)</dt><dd>Position and CoM particle counts. <span class="def">100, 300</span></dd>
+      </dl>
+      <p>Position particles that would overlap the pusher (\(\lVert c_i - p_0\rVert \lt r + r_p\)) are redrawn, so every hypothesis is a physically valid start.</p>
+      <div class="code"><span class="where">Code</span><ul>
+        <li><code>judo/tasks/uncertain_com_cylinder_push.py:238</code> <span class="fn">reset (start, true CoM)</span>, <code>:221</code> <span class="fn">sample_prior</span></li>
+        <li><code>judo/tasks/uncertain_pos_com_cylinder_push.py:181</code> <span class="fn">reset (prior mean μ₀)</span></li>
+        <li><code>judo/belief/pos_com_belief.py:88</code> <span class="fn">init_from_prior</span> → <code>particle_filter.py:106</code>, <code>parameter_belief.py:83</code></li>
+      </ul></div>
+    </section>
+
+    <!-- 3 -->
+    <section id="obs">
+      <h2><span class="num">3</span>Observations <span class="tag both">every sim step</span></h2>
+      <p>After each physics step the simulator records the executed control \(u_t\) and an observation of the new state. The pusher is known exactly; the cart's \(x, y\) position and velocity entries are zeroed. Two sensors report on the cart.</p>
+      <h3>IMU (yaw and yaw rate)</h3>
+      <div class="eq">\[
+        \tilde\psi = \psi + \frac{\eta_\psi}{r}\,\varepsilon_1,\qquad
+        \tilde{\dot\psi} = \dot\psi + \frac{\eta_{\dot\psi}}{r}\,\varepsilon_2,\qquad \varepsilon_{1,2}\sim\mathcal N(0,1).
+      \]</div>
+      <h3>Touch (contact flag and point)</h3>
+      <div class="eq">\[
+        \delta(c, p) = \lVert c - p\rVert - (r + r_p),\qquad
+        \hat q(c, p) = p + r_p\,\frac{c - p}{\lVert c - p\rVert},
+      \]
+      \[
+        y = \mathbb 1[\delta(c, p) \le \tau],\qquad
+        q = \begin{cases} \hat q(c, p) + \eta_q\,\varepsilon, &amp; y = 1\\ 0, &amp; y = 0. \end{cases}
+      \]</div>
+      <dl class="terms">
+        <dt>\(\delta\)</dt><dd>Signed surface gap between the discs (negative means penetration).</dd>
+        <dt>\(\hat q\)</dt><dd>Point on the pusher's rim facing the cart.</dd>
+        <dt>\(\tau\)</dt><dd>Contact tolerance. <span class="def">contact_tol = 0.005 m</span></dd>
+        <dt>\(\eta_\psi,\ \eta_{\dot\psi}\)</dt><dd>IMU noise, given as rim displacement and rim speed (divide by \(r\) for radians). <span class="def">obs_noise_pos 0.002 m, obs_noise_vel 0.01 m/s</span></dd>
+        <dt>\(\eta_q\)</dt><dd>Contact-point noise. <span class="def">obs_noise_contact = 0.01 m</span></dd>
+      </dl>
+      <div class="aside">
+        <h3>Why the touch sensor uses the gap, not MuJoCo's contact list</h3>
+        <p>After <code>mj_step</code>, MuJoCo's contact list describes the state before the step. And a cart pushed across a frictional floor moves in small kicks, so the pusher–cart contact makes and breaks every few millimetres. Both made the list report "no contact" during real contact, and each such reading penalised exactly the hypotheses that were right. The sensor therefore applies the filter's own observation model (the equations above) to the true post-step state.</p>
+      </div>
+      <p>The simulator publishes a sliding window of the last 100 transitions \((o_t, u_t, o_{t+1}, y_{t+1}, q_{t+1})\); the controller filters only the ones it has not seen.</p>
+      <div class="code"><span class="where">Code</span><ul>
+        <li><code>judo/tasks/uncertain_pos_com_cylinder_push.py:191</code> <span class="fn">_observe (IMU, hides cart x/y)</span></li>
+        <li><code>judo/tasks/uncertain_pos_com_cylinder_push.py:204</code> <span class="fn">_observe_contact</span>, <code>:219</code> <span class="fn">post_sim_step</span>, <code>:229</code> <span class="fn">get_sim_metadata</span></li>
+        <li><code>judo/belief/contact_energy.py:30</code> <span class="fn">predicted_contact</span></li>
+      </ul></div>
+    </section>
+
+    <!-- 4 -->
+    <section id="belief">
+      <h2><span class="num">4</span>Factored belief</h2>
+      <p>The joint belief is approximated as a product of a position belief and a CoM belief, each a weighted particle set:</p>
+      <div class="eq">\[
+        b_t(c, v, \theta) \;\approx\; \underbrace{\sum_{i=1}^{N} w_i\, \delta_{(c_i, v_i)}}_{b_t(c,\,v)}\;\cdot\;\underbrace{\sum_{j=1}^{N_\theta} \omega_j\, \delta_{\theta_j}}_{b_t(\theta)} .
+      \]</div>
+      <p>The two parts are coupled in both directions:</p>
+      <ul class="plain">
+        <li><span class="tag pos">position</span> Each position particle \(i\) carries its own CoM \(\tilde\theta_i \sim b_t(\theta)\) and is simulated with it, so CoM uncertainty widens the position belief.</li>
+        <li><span class="tag com">CoM</span> The CoM update simulates from the position belief's mean (step 7).</li>
+      </ul>
+      <p>Spreads used by the gate and the planner:</p>
+      <div class="eq">\[
+        s_c = \sqrt{\operatorname{tr}\operatorname{Cov}_w[c]},\qquad s_\theta = \sqrt{\operatorname{tr}\operatorname{Cov}_\omega[\theta]} .
+      \]</div>
+      <div class="aside">
+        <h3>Why not one particle set over \((c, v, \theta)\)</h3>
+        <p>Contact readings are sharp. Resampling on them would keep only the few CoM values that happen to sit on the surviving position particles, unless the set were very large, and every particle needs its own MuJoCo model and data.</p>
+      </div>
+      <div class="code"><span class="where">Code</span><ul>
+        <li><code>judo/belief/pos_com_belief.py:32</code> <span class="fn">PosComBelief</span>, <code>:62</code> <span class="fn">pos_std</span>, <code>:74</code> <span class="fn">com_std</span></li>
+        <li><code>judo/tasks/uncertain_pos_com_cylinder_push.py:248</code> <span class="fn">make_belief</span></li>
+      </ul></div>
+    </section>
+
+    <!-- 5 -->
+    <section id="posfilter">
+      <h2><span class="num">5</span>Position filter <span class="tag pos">every observation</span></h2>
+      <h3>5a · Propagate</h3>
+      <div class="eq">\[
+        (c_i, v_i) \leftarrow \Pi_{c,v}\, f_{\tilde\theta_i}\!\big(\bar o_t^{(i)},\ u_t\big),\qquad c_i \leftarrow c_i + \sigma_{\text{proc}}\,\varepsilon .
+      \]</div>
+      <dl class="terms">
+        <dt>\(\bar o_t^{(i)}\)</dt><dd>The observed pre-step state with particle \(i\)'s cart position and velocity written in (yaw and yaw rate are the IMU's).</dd>
+        <dt>\(\Pi_{c,v}\)</dt><dd>Read back the cart's planar position and velocity after the step.</dd>
+        <dt>\(\sigma_{\text{proc}}\)</dt><dd>Process noise on position. <span class="def">process_noise = 0.002 m</span></dd>
+      </dl>
+      <h3>5b · Contact energy</h3>
+      <p>With \(\delta = \delta(c, p_{t+1})\) and \(\hat q = \hat q(c, p_{t+1})\):</p>
+      <div class="eq">\[
+        E_c(c;\ y, q) = \begin{cases}
+          \dfrac{\delta^2}{2\sigma_\delta^2} + \dfrac{\lVert q - \hat q\rVert^2}{2\sigma_q^2}, &amp; y = 1 \;\text{(touching)}\\[2ex]
+          \kappa\,\mathbb 1[\delta \le \tau] + \dfrac{\max(0, -\delta)^2}{2\sigma_\delta^2}, &amp; y = 0 \;\text{(not touching)}
+        \end{cases}
+      \]</div>
+      <p>Both energies (this one and the CoM one in step 7) pass through the same outlier mixture, which caps how far one reading can move the belief:</p>
+      <div class="eq">\[
+        \rho(E) = -\log\!\big((1 - \epsilon)\,e^{-E} + \epsilon\big) \;\le\; -\log\epsilon .
+      \]</div>
+      <dl class="terms">
+        <dt>\(\sigma_\delta\)</dt><dd>Gap tolerance of a contact reading. <span class="def">sigma_gap = 0.02 m</span></dd>
+        <dt>\(\sigma_q\)</dt><dd>Contact-point tolerance. <span class="def">sigma_contact = 0.03 m</span></dd>
+        <dt>\(\kappa\)</dt><dd>Penalty for predicting contact when none was felt; this is what makes a miss informative (it removes hypotheses the pusher swept through). <span class="def">mismatch_energy = 5</span></dd>
+        <dt>\(\epsilon\)</dt><dd>Outlier probability. <span class="def">p_outlier = 0.05</span></dd>
+      </dl>
+      <h3>5c · Reweight and resample</h3>
+      <div class="eq">\[
+        w_i \leftarrow \frac{w_i \exp\!\big(-\rho(E_c(c_i;\ y_{t+1}, q_{t+1}))\big)}{\sum_k w_k \exp\!\big(-\rho(E_c(c_k;\ y_{t+1}, q_{t+1}))\big)},\qquad
+        \text{resample if } \mathrm{ESS} = \Big(\sum_i w_i^2\Big)^{-1} \lt \tfrac N2 .
+      \]</div>
+      <p>Resampling is systematic, adds jitter of \(\sigma_\delta/2 = 0.01\) m to the positions, and redraws particles that would overlap the pusher.</p>
+      <div class="code"><span class="where">Code</span><ul>
+        <li><code>judo/belief/particle_filter.py:113</code> <span class="fn">propagate</span>, <code>:129</code> <span class="fn">update</span>, <code>:138</code> <span class="fn">resample</span></li>
+        <li><code>judo/belief/contact_energy.py:54</code> <span class="fn">contact_energy (incl. outlier mixture)</span></li>
+        <li><code>judo/belief/pos_com_belief.py:94</code> <span class="fn">_assign_coms (θ̃ᵢ per particle)</span></li>
+      </ul></div>
+    </section>
+
+    <!-- 6 -->
+    <section id="gate">
+      <h2><span class="num">6</span>The gate</h2>
+      <p>The CoM belief is updated only while the cart is localized:</p>
+      <div class="eq">\[
+        G_t = \mathbb 1\big[s_c(t) \lt \ell\big].
+      \]</div>
+      <dl class="terms">
+        <dt>\(\ell\)</dt><dd>Localization threshold on the position spread. Setting it to \(\infty\) gives the ungated ablation. <span class="def">localized_std = 0.03 m</span></dd>
+      </dl>
+      <p>\(G_t\) is evaluated before the position update of the same step, from the belief whose mean the CoM update uses. It is not latched: if the position spread grows past \(\ell\) again, CoM updates pause.</p>
+      <div class="aside">
+        <h3>Why gate</h3>
+        <p>A sideways error in the cart's position and a sideways CoM offset produce the same torque under a push. Updating the CoM before the cart is found would fit a CoM that compensates for the wrong position, and the jitter would only undo that slowly.</p>
+      </div>
+      <div class="code"><span class="where">Code</span><ul>
+        <li><code>judo/belief/pos_com_belief.py:79</code> <span class="fn">localized</span>, <code>:100</code> <span class="fn">step (order: gate → position → CoM)</span></li>
+      </ul></div>
+    </section>
+
+    <!-- 7 -->
+    <section id="comfilter">
+      <h2><span class="num">7</span>CoM filter <span class="tag com">only while \(G_t = 1\)</span></h2>
+      <h3>7a · Plug in the position mean and predict</h3>
+      <div class="eq">\[
+        (\bar c, \bar v) = \sum_i w_i\,(c_i, v_i),\qquad
+        \hat x^{(j)}_{t+1} = f_{\theta_j}\!\big(\bar o_t,\ u_t\big),
+      \]</div>
+      <p>where \(\bar o_t\) is the observed pre-step state with \((\bar c, \bar v)\) written in for the cart.</p>
+      <h3>7b · Yaw-dynamics energy</h3>
+      <p>Only what the IMU measures is compared, as rim displacement and rim speed so one tolerance covers each:</p>
+      <div class="eq">\[
+        \phi(x) = r\,(\psi,\ \dot\psi),\qquad
+        E_d(\theta_j) = \frac{\big(\phi_1(o_{t+1}) - \phi_1(\hat x^{(j)}_{t+1})\big)^2}{2\sigma_a^2} + \frac{\big(\phi_2(o_{t+1}) - \phi_2(\hat x^{(j)}_{t+1})\big)^2}{2\sigma_\omega^2}.
+      \]</div>
+      <dl class="terms">
+        <dt>\(\phi\)</dt><dd>IMU features: \(r\psi\) and \(r\dot\psi\) (m, m/s).</dd>
+        <dt>\(\sigma_a\)</dt><dd>Tolerance on rim displacement. <span class="def">sigma_pos = 0.005 m</span></dd>
+        <dt>\(\sigma_\omega\)</dt><dd>Tolerance on rim speed. <span class="def">sigma_vel = 0.05 m/s</span></dd>
+      </dl>
+      <h3>7c · Reweight, resample, hand the CoMs back</h3>
+      <div class="eq">\[
+        \omega_j \leftarrow \frac{\omega_j \exp\!\big(-\rho(E_d(\theta_j))\big)}{\sum_k \omega_k \exp\!\big(-\rho(E_d(\theta_k))\big)},\qquad
+        \tilde\theta_i \sim b_{t+1}(\theta)\ \ \text{for } i = 1..N .
+      \]</div>
+      <dl class="terms">
+        <dt>resample</dt><dd>When ESS \(\lt N_\theta/2\): systematic, jitter, then projected back onto \(\mathcal D_\rho\). <span class="def">com_jitter = 0.003 m</span></dd>
+      </dl>
+      <div class="aside">
+        <h3>What a push reveals</h3>
+        <p>A push turns the cart according to the CoM's offset across the push line. A straight push therefore identifies that component; the component along the push line stays near its prior until the pusher pushes from another direction.</p>
+      </div>
+      <div class="code"><span class="where">Code</span><ul>
+        <li><code>judo/belief/parameter_belief.py:88</code> <span class="fn">predict</span>, <code>:104</code> <span class="fn">update</span>, <code>:114</code> <span class="fn">resample</span></li>
+        <li><code>judo/belief/dynamics_energy.py:27</code> <span class="fn">dynamics_energy</span></li>
+        <li><code>judo/tasks/uncertain_pos_com_cylinder_push.py:175</code> <span class="fn">cart_features (φ)</span>; <code>uncertain_com_cylinder_push.py:227</code> <span class="fn">project</span></li>
+      </ul></div>
+    </section>
+
+    <!-- 8 -->
+    <section id="rollouts">
+      <h2><span class="num">8</span>Hypotheses and rollouts <span class="tag both">every plan</span></h2>
+      <p>The controller re-plans every 2 sim steps (0.04 s) in the headless runner; the GUI re-plans asynchronously. A plan is a zero-order-hold spline of \(n = 4\) knots over the horizon \(H\). MPPI perturbs the current nominal knots \(\bar U\):</p>
+      <div class="eq">\[
+        U_0 = \bar U,\qquad U_k = \bar U + \Sigma\,\xi_k,\quad \xi_k \sim \mathcal N(0, I),\quad
+        \Sigma_a = \beta\,\sigma\,\frac{a}{n}\ \ (a = 1..n),\qquad k = 1..K-1 .
+      \]</div>
+      <p>Then \(M\) belief pairs are drawn, position and CoM independently, and every control sequence is rolled out from every pair:</p>
+      <div class="eq">\[
+        (c_m, v_m) \sim b_t(c, v),\quad \theta_m \sim b_t(\theta),\quad \bar w_m = \tfrac1M;\qquad
+        \tau_{k,m} = \mathrm{rollout}\big(f_{\theta_m},\ \bar o^{(m)}_t,\ U_k,\ H\big).
+      \]</div>
+      <dl class="terms">
+        <dt>\(K\)</dt><dd>Control sequences per plan. <span class="def">num_rollouts = 48</span></dd>
+        <dt>\(M\)</dt><dd>Belief pairs per plan, shared by all \(K\) sequences. <span class="def">num_plan_particles = 10</span></dd>
+        <dt>\(H\)</dt><dd>Horizon. <span class="def">1.0 s (50 steps), knots at 0, ⅓, ⅔, 1 s</span></dd>
+        <dt>\(\sigma,\ \beta\)</dt><dd>Sampling noise and its ramp, so later knots vary more (0.0625 to 0.25 m). <span class="def">sigma = 0.1, noise_ramp = 2.5</span></dd>
+        <dt>\(\bar o^{(m)}_t\)</dt><dd>The latest observation with pair \(m\)'s cart position and velocity written in.</dd>
+      </dl>
+      <p>Rollout \(k\) with pair \(m\) runs on thread \(k\cdot M + m\), whose MuJoCo model carries \(\theta_m\): \(K\cdot M = 480\) rollouts per plan.</p>
+      <div class="code"><span class="where">Code</span><ul>
+        <li><code>judo/controller/pos_com_belief_controller.py:117</code> <span class="fn">_pre_optimization (draw pairs)</span>, <code>:128</code> <span class="fn">_rollout</span></li>
+        <li><code>judo/belief/pos_com_belief.py:125</code> <span class="fn">sample</span></li>
+        <li><code>judo/optimizers/mppi.py:38</code> <span class="fn">sample_control_knots</span>; <code>judo/optimizers/overrides.py</code> <span class="fn">K = 48</span></li>
+      </ul></div>
+    </section>
+
+    <!-- 9 -->
+    <section id="objective">
+      <h2><span class="num">9</span>Planning objective</h2>
+      <p>Each control sequence is scored by its expected task reward over the belief pairs plus two gated information terms:</p>
+      <div class="eq">\[
+        J(U_k) = \sum_{m=1}^{M} \bar w_m\, R(\tau_{k,m}) \;+\; \lambda_c\, \mathrm{IG}_c(U_k) \;+\; \lambda_\theta\, \mathrm{IG}_\theta(U_k).
+      \]</div>
+      <h3>9a · Task reward</h3>
+      <div class="eq">\[
+        R(\tau) = \sum_{t=1}^{H/\Delta t} \Big[ -\tfrac{\alpha_p}{2}\lVert p_t - \tilde p_t\rVert^2 \;-\; \tfrac{\alpha_c}{2}\lVert c_t - c^\star\rVert^2 \;-\; \alpha_\psi\big(1 - \cos(\psi_t - \psi^\star)\big) \Big],
+        \qquad \tilde p_t = c_t - d\,\frac{c^\star - c_t}{\lVert c^\star - c_t\rVert}.
+      \]</div>
+      <dl class="terms">
+        <dt>\(\tilde p_t\)</dt><dd>Point behind the cart, on the line from the goal through the cart: where a push toward the goal starts.</dd>
+        <dt>\(d\)</dt><dd>Its distance from the cart centre. <span class="def">pusher_goal_offset = 0.25 m</span></dd>
+        <dt>\(\alpha_p\)</dt><dd>Pusher-proximity weight. <span class="def">w_pusher_proximity = 2.0</span></dd>
+        <dt>\(\alpha_c\)</dt><dd>Cart-to-goal weight. <span class="def">w_cart_position = 0.1</span></dd>
+        <dt>\(\alpha_\psi\)</dt><dd>Yaw weight. <span class="def">w_cart_yaw = 1.0</span></dd>
+      </dl>
+      <h3>9b · Expected information gain</h3>
+      <p>For control sequence \(k\), each pair \(m\) is treated in turn as the truth. Its noise-free predicted observations along the rollout reweight all \(M\) pairs, and the gain is the expected KL divergence from the current weights to that hypothetical posterior. For contact:</p>
+      <div class="eq">\[
+        \pi_{k,m}(i) \propto \bar w_i \exp\!\Big(-\sum_{t\in\mathcal S} \rho\big(E_c(c_{k,i,t};\ \hat y_{k,m,t},\ \hat q_{k,m,t})\big)\Big),
+        \qquad
+        \mathrm{IG}_c(U_k) = \sum_{m} \bar w_m \sum_i \pi_{k,m}(i)\,\log\frac{\pi_{k,m}(i)}{\bar w_i},
+      \]</div>
+      <p>where \((\hat y_{k,m,t}, \hat q_{k,m,t})\) is the predicted contact of rollout \((k, m)\), and pair \(i\) is scored with its own pusher and cart trajectory. \(\mathrm{IG}_\theta\) has the same form, with the yaw-dynamics energy comparing \(\phi(x_{k,i,t})\) against \(\phi(x_{k,m,t})\).</p>
+      <dl class="terms">
+        <dt>\(\mathcal S\)</dt><dd>Every 5th step of the horizon. <span class="def">info_subsample = 5</span></dd>
+      </dl>
+      <h3>9c · Gated weights</h3>
+      <div class="eq">\[
+        \lambda_c = w_{c}\, \mathrm{ramp}(s_c;\ \gamma_c),\qquad
+        \lambda_\theta = \mathbb 1[s_c \lt \ell]\; w_{\theta}\, \mathrm{ramp}(s_\theta;\ \gamma_\theta),\qquad
+        \mathrm{ramp}(s; \gamma) = \operatorname{clip}\!\Big(\frac{s - \gamma}{\gamma},\ 0,\ 1\Big).
+      \]</div>
+      <dl class="terms">
+        <dt>\(w_c\)</dt><dd>Contact information weight. <span class="def">w_info_pos = 10</span></dd>
+        <dt>\(w_\theta\)</dt><dd>CoM information weight. <span class="def">w_info_com = 1</span></dd>
+        <dt>\(\gamma_c\)</dt><dd>Contact term off below this position spread, full at twice it. <span class="def">info_gate_std = 0.05 m</span></dd>
+        <dt>\(\gamma_\theta\)</dt><dd>CoM term off below this CoM spread, full at twice it. <span class="def">com_info_gate_std = 0.02 m</span></dd>
+      </dl>
+      <p>The planner values only information the filter will use: the contact term while the cart is being found, then the CoM term once the gate has opened. With the defaults, the contact term has faded out by \(s_c = 0.05\) m and the CoM term cannot start until \(s_c \lt 0.03\) m, so between those spreads neither term is active.</p>
+      <div class="code"><span class="where">Code</span><ul>
+        <li><code>judo/tasks/uncertain_pos_com_cylinder_push.py:280</code> <span class="fn">belief_reward</span>, <code>:272</code> <span class="fn">info_weights</span>, <code>:51</code> <span class="fn">info_ramp</span></li>
+        <li><code>judo/tasks/uncertain_com_cylinder_push.py:344</code> <span class="fn">reward</span></li>
+        <li><code>judo/belief/contact_energy.py:90</code> <span class="fn">expected_info_gain</span>; <code>judo/belief/dynamics_energy.py:68</code> <span class="fn">expected_info_gain_dynamics</span>, <code>:50</code> <span class="fn">info_gain_from_energy</span></li>
+        <li><code>judo/controller/pos_com_belief_controller.py:143</code> <span class="fn">_post_rollout (passes s_c, s_θ)</span></li>
+      </ul></div>
+    </section>
+
+    <!-- 10 -->
+    <section id="mppi">
+      <h2><span class="num">10</span>MPPI update</h2>
+      <div class="eq">\[
+        \alpha_k = \frac{\exp\!\big((J_k - \max_{k'} J_{k'})/T\big)}{\sum_{k''} \exp\!\big((J_{k''} - \max_{k'} J_{k'})/T\big)},\qquad
+        \bar U \leftarrow \sum_k \alpha_k\, U_k .
+      \]</div>
+      <dl class="terms">
+        <dt>\(T\)</dt><dd>Temperature. <span class="def">temperature = 0.05</span></dd>
+      </dl>
+      <p>One optimisation iteration per plan. The new spline is executed until the next plan, which starts from it.</p>
+      <div class="code"><span class="where">Code</span><ul>
+        <li><code>judo/optimizers/mppi.py:61</code> <span class="fn">update_nominal_knots</span></li>
+      </ul></div>
+    </section>
+
+    <!-- 11 -->
+    <section id="success">
+      <h2><span class="num">11</span>Success and time limit</h2>
+      <div class="eq">\[
+        t_{\text{success}} = \min\Big\{ t \le 15\ \text{s} \;:\; \lVert c_t - c^\star\rVert \lt 0.3\ \text{m}\ \ \text{and}\ \ \big\lvert \operatorname{wrap}(\psi_t - \psi^\star)\big\rvert \lt 0.1\ \text{rad} \Big\}.
+      \]</div>
+      <p>The episode counts as a success if this set is non-empty. Both conditions only have to hold at the same moment once; the cart does not have to stay there. The 15 s limit is the runner's <code>--duration</code> default.</p>
+      <div class="aside">
+        <h3>Why turning the cart at the goal is slow</h3>
+        <p>Near the goal, the reward gives the planner little reason to set up a turning push. The pusher-proximity term pulls the pusher to \(\tilde p_t\), behind the cart on the goal line, while a turn needs the pusher off to one side. Once \(c_t \approx c^\star\) that line is undefined, and the term mainly penalises moving the pusher anywhere. In size: a 0.3 rad yaw error costs \(\alpha_\psi(1 - \cos 0.3) \approx 0.045\) per step, while moving the pusher 0.3 m off \(\tilde p_t\) costs \(\tfrac{\alpha_p}{2}(0.3)^2 = 0.09\) per step. Successful turns come from wider manoeuvres where a normal push at a lever arm does the turning, rather than tangential friction at the contact.</p>
+      </div>
+      <div class="code"><span class="where">Code</span><ul>
+        <li><code>judo/tasks/uncertain_com_cylinder_push.py:416</code> <span class="fn">success</span>, <code>:411</code> <span class="fn">yaw_error</span>; <code>judo/tasks/cylinder_push.py:16</code> <span class="fn">GOAL_DISTANCE_THRESHOLD</span></li>
+        <li><code>scripts/ablate_uncertain_push.py:527</code> <span class="fn">first success time</span>, <code>:807</code> <span class="fn">--duration 15</span>, <code>:808</code> <span class="fn">--steps-per-plan 2</span></li>
+      </ul></div>
+    </section>
+
+    <!-- A -->
+    <section id="params">
+      <h2><span class="num">A</span>Parameter reference</h2>
+      <p>Defaults of <code>UncertainPosComCylinderPushConfig</code> and the task's controller and optimizer overrides. All config fields can be changed live in the GUI.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Symbol</th><th>Config field</th><th>Default</th><th>Role</th></tr></thead>
+          <tbody>
+            <tr><th colspan="4">Priors and noise</th></tr>
+            <tr><td>\(\sigma_0\)</td><td><code>prior_sigma</code></td><td class="v">0.5 m</td><td>Position prior spread</td></tr>
+            <tr><td>\(\rho\)</td><td><code>com_radius</code></td><td class="v">0.15 m</td><td>CoM prior disk radius</td></tr>
+            <tr><td>\(\eta_\psi\)</td><td><code>obs_noise_pos</code></td><td class="v">0.002 m</td><td>IMU yaw noise (rim)</td></tr>
+            <tr><td>\(\eta_{\dot\psi}\)</td><td><code>obs_noise_vel</code></td><td class="v">0.01 m/s</td><td>IMU yaw-rate noise (rim)</td></tr>
+            <tr><td>\(\eta_q\)</td><td><code>obs_noise_contact</code></td><td class="v">0.01 m</td><td>Contact-point noise</td></tr>
+            <tr><th colspan="4">Position filter</th></tr>
+            <tr><td>\(N\)</td><td><code>num_particles</code></td><td class="v">100</td><td>Position particles</td></tr>
+            <tr><td>\(\sigma_{\text{proc}}\)</td><td><code>process_noise</code></td><td class="v">0.002 m</td><td>Position process noise per step</td></tr>
+            <tr><td>\(\sigma_\delta\)</td><td><code>sigma_gap</code></td><td class="v">0.02 m</td><td>Gap tolerance</td></tr>
+            <tr><td>\(\sigma_q\)</td><td><code>sigma_contact</code></td><td class="v">0.03 m</td><td>Contact-point tolerance</td></tr>
+            <tr><td>\(\kappa\)</td><td><code>mismatch_energy</code></td><td class="v">5</td><td>Predicted-but-not-felt penalty</td></tr>
+            <tr><td>\(\tau\)</td><td><code>contact_tol</code></td><td class="v">0.005 m</td><td>Contact threshold (sensor and model)</td></tr>
+            <tr><td>\(\epsilon\)</td><td><code>p_outlier</code></td><td class="v">0.05</td><td>Outlier probability (both energies)</td></tr>
+            <tr><th colspan="4">Gate and CoM filter</th></tr>
+            <tr><td>\(\ell\)</td><td><code>localized_std</code></td><td class="v">0.03 m</td><td>Gate threshold on \(s_c\)</td></tr>
+            <tr><td>\(N_\theta\)</td><td><code>num_com_particles</code></td><td class="v">300</td><td>CoM particles</td></tr>
+            <tr><td>\(\sigma_a\)</td><td><code>sigma_pos</code></td><td class="v">0.005 m</td><td>Rim-displacement tolerance</td></tr>
+            <tr><td>\(\sigma_\omega\)</td><td><code>sigma_vel</code></td><td class="v">0.05 m/s</td><td>Rim-speed tolerance</td></tr>
+            <tr><td>—</td><td><code>com_jitter</code></td><td class="v">0.003 m</td><td>CoM resampling jitter</td></tr>
+            <tr><th colspan="4">Planner</th></tr>
+            <tr><td>\(K\)</td><td><code>num_rollouts</code> (MPPI)</td><td class="v">48</td><td>Control sequences</td></tr>
+            <tr><td>\(M\)</td><td><code>num_plan_particles</code></td><td class="v">10</td><td>Belief pairs per plan</td></tr>
+            <tr><td>\(H\)</td><td><code>horizon</code></td><td class="v">1.0 s</td><td>Planning horizon</td></tr>
+            <tr><td>\(n\)</td><td><code>num_nodes</code></td><td class="v">4</td><td>Spline knots (zero-order hold)</td></tr>
+            <tr><td>\(\sigma,\ \beta\)</td><td><code>sigma</code>, <code>noise_ramp</code></td><td class="v">0.1, 2.5</td><td>Knot sampling noise and ramp</td></tr>
+            <tr><td>\(T\)</td><td><code>temperature</code></td><td class="v">0.05</td><td>MPPI temperature</td></tr>
+            <tr><td>\(\alpha_p\)</td><td><code>w_pusher_proximity</code></td><td class="v">2.0</td><td>Pusher-proximity weight</td></tr>
+            <tr><td>\(\alpha_c\)</td><td><code>w_cart_position</code></td><td class="v">0.1</td><td>Cart-to-goal weight</td></tr>
+            <tr><td>\(\alpha_\psi\)</td><td><code>w_cart_yaw</code></td><td class="v">1.0</td><td>Yaw weight</td></tr>
+            <tr><td>\(d\)</td><td><code>pusher_goal_offset</code></td><td class="v">0.25 m</td><td>Pusher target behind the cart</td></tr>
+            <tr><td>\(w_c\)</td><td><code>w_info_pos</code></td><td class="v">10</td><td>Contact information weight</td></tr>
+            <tr><td>\(w_\theta\)</td><td><code>w_info_com</code></td><td class="v">1</td><td>CoM information weight</td></tr>
+            <tr><td>\(\gamma_c\)</td><td><code>info_gate_std</code></td><td class="v">0.05 m</td><td>Contact info ramp</td></tr>
+            <tr><td>\(\gamma_\theta\)</td><td><code>com_info_gate_std</code></td><td class="v">0.02 m</td><td>CoM info ramp</td></tr>
+            <tr><td>\(\mathcal S\)</td><td><code>info_subsample</code></td><td class="v">5</td><td>Info-gain time subsampling</td></tr>
+            <tr><th colspan="4">Success (fixed: these define the experiment)</th></tr>
+            <tr><td>—</td><td><code>GOAL_DISTANCE_THRESHOLD</code></td><td class="v">0.3 m</td><td>Position tolerance</td></tr>
+            <tr><td>—</td><td><code>yaw_tol</code></td><td class="v">0.1 rad</td><td>Yaw tolerance</td></tr>
+            <tr><td>—</td><td><code>--duration</code></td><td class="v">15 s</td><td>Episode length (runner)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>Written from the code on branch <code>calum/uncertain-cylinder-push</code> (commit <code>b7909cb</code>). Design notes and the staging plan are in <code>dynamics_plans.md</code>.</footer>
+  </main>
+</div>
+</body>
+</html>
