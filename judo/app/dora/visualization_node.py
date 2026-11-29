@@ -10,6 +10,7 @@ from viser import GuiFolderHandle, GuiImageHandle, GuiInputHandle, IcosphereHand
 
 from judo.app.structs import RenderPose
 from judo.tasks import TaskRegistration
+from judo.visualizers.model import belief_style
 from judo.visualizers.visualizer import Visualizer
 
 ElementType = GuiImageHandle | GuiInputHandle | GuiFolderHandle | MeshHandle | IcosphereHandle
@@ -140,9 +141,12 @@ class VisualizationNode(DoraNode):
         geom_name = getattr(self.visualizer.task, "belief_geom_name", None)
         if geom_name is None:
             return
-        belief = event["value"].to_numpy().reshape(-1, 3)
+        columns = int(event["metadata"].get("columns", 3))  # x, y, weight [, geom group]
+        belief = event["value"].to_numpy().reshape(-1, columns)
+        groups = belief[:, 3] if columns > 3 else None
+        style = belief_style(self.visualizer.task)
         with self.visualizer.task_lock:
-            self.visualizer.viser_model.set_belief(belief[:, :2], belief[:, 2], geom_name)
+            self.visualizer.viser_model.set_belief(belief[:, :2], belief[:, 2], geom_name, groups, **style)
 
     @on_event("INPUT", "plan_time")
     def update_plan_time(self, event: dict) -> None:

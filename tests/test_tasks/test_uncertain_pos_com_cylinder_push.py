@@ -143,7 +143,9 @@ def test_pos_com_controller_end_to_end(temp_np_seed) -> None:  # noqa: ANN001
         cfg = ctrl.task.config
         xy, w = ctrl.belief_viz()
         assert xy.shape == (cfg.num_particles + cfg.num_com_particles, 2)
-        assert np.isclose(w.sum(), 1.0)
+        groups = ctrl.belief_viz_groups()  # 0 = cart (position guesses), 1 = CoM disc
+        np.testing.assert_array_equal(np.bincount(groups), [cfg.num_particles, cfg.num_com_particles])
+        assert np.isclose(w[groups == 0].sum(), 1.0)  # the position guesses are always shown
 
         # No leak: every rollout uses its plan pair, whatever the simulator's true cart position and CoM are.
         body = ctrl.task.cart_body_id

@@ -1,7 +1,7 @@
 # Copyright (c) 2025 Robotics and AI Institute LLC. All rights reserved.
 
 from pathlib import Path
-from typing import Any, List, Tuple
+from typing import Any, List, Sequence, Tuple
 
 import mujoco
 import numpy as np
@@ -33,6 +33,14 @@ DEFAULT_GRID_CELL_COLOR = (0.27, 0.55, 1)
 DEFAULT_SPHERE_SUBDIVISIONS = 3
 DEFAULT_SPLINE_COLOR = (0.8, 0.1, 0.8)
 DEFAULT_BEST_SPLINE_COLOR = (0.96, 0.7, 0.0)
+DEFAULT_BELIEF_RGB = (255, 140, 0)
+DEFAULT_BELIEF_OPACITY = (0.03, 0.53)  # (at zero weight, at the largest weight)
+
+
+def belief_style(task: Any) -> dict[str, Any]:
+    """Optional belief colors / opacity ranges a task sets (`belief_rgb`, `belief_opacity`), as `set_belief` kwargs."""
+    style = {"rgb": getattr(task, "belief_rgb", None), "opacity": getattr(task, "belief_opacity", None)}
+    return {k: v for k, v in style.items() if v is not None}
 
 
 class ViserMjModel:
@@ -83,7 +91,9 @@ class ViserMjModel:
         # to the scene but start hidden; ``set_excluded_visible`` toggles them so the GUI
         # can show/hide collision geometry on demand.
         self._excluded_geoms: List = []
-        self._belief_handle: Any = None
+        self._belief_handles: dict[str, Any] = {}  # one batched mesh per belief geom name
+        self._belief_z: dict[str, float] = {}
+        self._belief_rgb: dict[str, Tuple[int, int, int]] = {}
 
         # Show world plane if desired.
         if show_ground_plane:
@@ -303,26 +313,60 @@ class ViserMjModel:
                     set_segment_points(self._traces[1], traces[all_traces_rollout_size:, :, :])
 
     def set_belief(
-        self, xy: np.ndarray, weights: np.ndarray, geom_name: str, rgb: Tuple[int, int, int] = (255, 140, 0)
+        self,
+        xy: np.ndarray,
+        weights: np.ndarray,
+        geom_name: str | Sequence[str],
+        groups: np.ndarray | None = None,
+        rgb: Tuple[int, int, int] | Sequence[Tuple[int, int, int]] = DEFAULT_BELIEF_RGB,
+        opacity: Tuple[float, float] | Sequence[Tuple[float, float]] = DEFAULT_BELIEF_OPACITY,
     ) -> None:
-        """Render planar belief particles as transparent copies of a (cylinder) geom, opacity scaled by weight.
+        """Render planar belief particles as transparent copies of (cylinder) geoms, opacity scaled by weight.
 
         Args:
             xy: Particle positions, shape (N, 2).
             weights: Particle weights, shape (N,).
-            geom_name: Name of the cylinder geom whose geometry represents the uncertain object.
-            rgb: Particle color.
+            geom_name: Name of the cylinder geom whose geometry represents the uncertain object, or several names, one
+                per group of particles (e.g. an object's position guesses and its CoM guesses).
+            groups: Index into the geom names for each particle, shape (N,); all 0 when omitted. Opacity is scaled
+                within each group.
+            rgb: Particle color, or one color per geom name.
+            opacity: (min, max) opacity, reached at zero and at the group's largest weight; or one range per geom name.
         """
+        names = [geom_name] if isinstance(geom_name, str) else list(geom_name)
+        colors = [rgb] * len(names) if np.ndim(rgb) == 1 else list(rgb)
+        ranges = [opacity] * len(names) if np.ndim(opacity) == 1 else list(opacity)
+        groups = np.zeros(len(xy), dtype=int) if groups is None else np.asarray(groups).astype(int)
+        for stale in set(self._belief_handles) - set(names):
+            self._belief_handles.pop(stale).remove()
+        for g, name in enumerate(names):
+            mask = groups == g
+            self._set_belief_group(name, xy[mask], weights[mask], tuple(colors[g]), tuple(ranges[g]))
+
+    def _set_belief_group(
+        self,
+        geom_name: str,
+        xy: np.ndarray,
+        weights: np.ndarray,
+        rgb: Tuple[int, int, int],
+        opacity: Tuple[float, float],
+    ) -> None:
+        """Render one group of belief particles as copies of one cylinder geom."""
         num = len(xy)
-        if self._belief_handle is None or len(self._belief_handle.batched_positions) != num:
-            if self._belief_handle is not None:
-                self._belief_handle.remove()
+        handle = self._belief_handles.get(geom_name)
+        if handle is not None and (len(handle.batched_positions) != num or self._belief_rgb.get(geom_name) != rgb):
+            self._belief_handles.pop(geom_name).remove()
+            handle = None
+        if num == 0:
+            return
+        if handle is None:
             geom = self._model.geom(geom_name)
             assert geom.type[0] == mujoco.mjtGeom.mjGEOM_CYLINDER, "belief rendering supports cylinder geoms"
             mesh = cylinder(geom.size[0], 2 * geom.size[1])
-            self._belief_z = float(self._model.body_pos[geom.bodyid[0]][2] + geom.pos[2])
-            self._belief_handle = self._target.scene.add_batched_meshes_simple(
-                "/belief_particles",
+            self._belief_z[geom_name] = float(self._model.body_pos[geom.bodyid[0]][2] + geom.pos[2])
+            self._belief_rgb[geom_name] = rgb
+            handle = self._belief_handles[geom_name] = self._target.scene.add_batched_meshes_simple(
+                f"/belief_particles/{geom_name}",
                 mesh.vertices,
                 mesh.faces,
                 batched_wxyzs=np.tile([1.0, 0.0, 0.0, 0.0], (num, 1)),
@@ -332,17 +376,18 @@ class ViserMjModel:
                 cast_shadow=False,
                 receive_shadow=False,
             )
-        positions = np.concatenate([xy, np.full((num, 1), self._belief_z)], axis=-1)
-        opacities = np.clip(0.03 + 0.5 * weights / max(float(weights.max()), 1e-12), 0.0, 1.0)
+        positions = np.concatenate([xy, np.full((num, 1), self._belief_z[geom_name])], axis=-1)
+        lo, hi = opacity
+        opacities = np.clip(lo + (hi - lo) * weights / max(float(weights.max()), 1e-12), 0.0, 1.0)
         with self._target.atomic():
-            self._belief_handle.batched_positions = positions.astype(np.float32)
-            self._belief_handle.batched_opacities = opacities.astype(np.float32)
+            handle.batched_positions = positions.astype(np.float32)
+            handle.batched_opacities = opacities.astype(np.float32)
 
     def remove_belief(self) -> None:
         """Remove belief particles."""
-        if self._belief_handle is not None:
-            self._belief_handle.remove()
-            self._belief_handle = None
+        for handle in self._belief_handles.values():
+            handle.remove()
+        self._belief_handles.clear()
 
     def set_excluded_visible(self, visible: bool) -> None:
         """Show or hide the excluded (e.g. collision) geoms in the viewer."""

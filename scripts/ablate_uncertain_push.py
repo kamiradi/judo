@@ -403,6 +403,7 @@ class Episode:
     qpos: np.ndarray | None = field(default=None, repr=False)  # (T, nq)
     belief_xy: np.ndarray | None = field(default=None, repr=False)  # (T, N, 2) from belief_viz(), held between plans
     belief_w: np.ndarray | None = field(default=None, repr=False)  # (T, N)
+    belief_group: np.ndarray | None = field(default=None, repr=False)  # (N,) belief geom per point (pos_com)
     prior_mean: np.ndarray | None = field(default=None, repr=False)  # (2,), position task only
     reference_xy: np.ndarray | None = field(default=None, repr=False)  # (T, 2) replay marker (TaskSetup.reference)
     goal_pos: np.ndarray | None = field(default=None, repr=False)  # (2,)
@@ -552,6 +553,7 @@ def run_episode(
         qpos=np.array(qpos_log) if record else None,
         belief_xy=np.array(xy_log) if record else None,
         belief_w=np.array(w_log) if record else None,
+        belief_group=ctrl.belief_viz_groups() if record and hasattr(ctrl, "belief_viz_groups") else None,
         prior_mean=np.asarray(sim.task.prior_mean, dtype=float) if hasattr(sim.task, "prior_mean") else None,
         reference_xy=np.array(ref_log) if record else None,
         goal_pos=np.asarray(sim.task.config.goal_pos[:2], dtype=float),
@@ -753,6 +755,8 @@ def write_trajectories(path: Path, task: str, episodes: list[Episode], overrides
         f.create_dataset("reference_xy", data=np.stack([e.reference_xy for e in episodes]), **gz)
         f.create_dataset("belief_xy", data=np.stack([e.belief_xy for e in episodes]), **gz)
         f.create_dataset("belief_w", data=np.stack([e.belief_w for e in episodes]), **gz)
+        if episodes[0].belief_group is not None:
+            f.create_dataset("belief_group", data=np.stack([e.belief_group for e in episodes]).astype(np.int8))
         for m in Episode.METRICS:
             f.create_dataset(m, data=np.array([getattr(e, m) for e in episodes], dtype=float))
         f.create_dataset("seed", data=np.array([e.seed for e in episodes]))
@@ -765,7 +769,7 @@ def save_and_drop_trajectories(
     mine = [e for e in episodes if e.ablation == name]
     write_trajectories(out_dir / "trajectories" / f"{name}.h5", task, mine, ablations[name])
     for e in mine:
-        e.qpos = e.belief_xy = e.belief_w = e.reference_xy = None
+        e.qpos = e.belief_xy = e.belief_w = e.belief_group = e.reference_xy = None
 
 
 def git_info() -> dict:

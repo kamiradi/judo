@@ -138,9 +138,15 @@ class UncertainPosComCylinderPush(UncertainComCylinderPush):
     name: str = "uncertain_pos_com_cylinder_push"
     config_t: type[UncertainPosComCylinderPushConfig] = UncertainPosComCylinderPushConfig  # type: ignore[assignment]
     config: UncertainPosComCylinderPushConfig  # type: ignore[assignment]
-    # Both beliefs are drawn with the CoM marker disc: cart-centre guesses until the cart is localized, then CoM guesses
-    # on the estimated cart (see PosComBeliefController.belief_viz).
-    belief_geom_name: str = "com_marker"
+    # Position guesses are drawn as see-through carts (group 0), CoM guesses as small discs on the estimated cart once
+    # it is localized (group 1); see PosComBeliefController.belief_viz / belief_viz_groups.
+    belief_geom_name: tuple[str, str] = ("cart", "com_marker")  # type: ignore[assignment]
+    # Orange vs wine (Paul Tol #882255): wine is far in hue from both the orange carts and the teal cart (also for
+    # common color-vision deficiencies) and much darker than the orange in greyscale. Not plain red: it merges with
+    # orange for red-green deficiencies and matches the teal cart's brightness. The CoM discs get a higher opacity floor
+    # so they stay legible on top of the orange carts.
+    belief_rgb: tuple[tuple[int, int, int], ...] = ((255, 140, 0), (136, 34, 85))
+    belief_opacity: tuple[tuple[float, float], ...] = ((0.03, 0.53), (0.25, 0.85))
 
     # ------------------------------------------------------------------ energies
     @property

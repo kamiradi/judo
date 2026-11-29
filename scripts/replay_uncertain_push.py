@@ -22,7 +22,7 @@ import mujoco
 from viser import ViserServer
 
 from judo.tasks import get_registered_tasks
-from judo.visualizers.model import ViserMjModel
+from judo.visualizers.model import ViserMjModel, belief_style
 
 
 def main() -> None:
@@ -39,6 +39,7 @@ def main() -> None:
         qpos = f["qpos"][()]  # (S, T, nq)
         belief_xy = f["belief_xy"][()]  # (S, T, N, 2)
         belief_w = f["belief_w"][()]  # (S, T, N)
+        belief_group = f["belief_group"][()] if "belief_group" in f else None  # (S, N) geom per point (pos_com)
         goal_pos = f["goal_pos"][()]  # (S, 2)
         # replay marker per step (newer runs), or the constant prior mean (position runs from before the CoM task)
         reference = f["reference_xy"][()] if "reference_xy" in f else f["prior_mean"][()][:, None, :]  # (S, T|1, 2)
@@ -79,7 +80,8 @@ def main() -> None:
             task.update_goal_marker()
         mujoco.mj_forward(task.model, task.data)
         viser_model.set_data(task.data)
-        viser_model.set_belief(belief_xy[i, t], belief_w[i, t], belief_geom)
+        groups = belief_group[i] if belief_group is not None else None
+        viser_model.set_belief(belief_xy[i, t], belief_w[i, t], belief_geom, groups, **belief_style(task))
         ref = reference[i, min(t, reference.shape[1] - 1)]
         ref_marker.position = (*ref, 0.13 if is_com else 0.15)
         time_display.value = round(t * dt, 2)
@@ -89,7 +91,7 @@ def main() -> None:
         goal_marker.position = (*goal_pos[i], 0.0)
         result = "SUCCESS" if metrics["success"][i] else "fail"
         particles = (
-            "orange discs = cart-centre guesses, then CoM guesses once localized"
+            "orange cylinders = cart-position guesses, wine discs = CoM guesses once localized"
             if is_pos_com
             else "orange discs = CoM guesses"
             if is_com

@@ -86,10 +86,11 @@ class PosComBeliefController(BeliefAwareController):
         )
 
     def belief_viz(self) -> tuple[np.ndarray, np.ndarray] | None:
-        """Cart-centre guesses until the cart is localized, then CoM guesses on the estimated cart.
+        """Cart-centre guesses throughout, plus CoM guesses on the estimated cart once it is localized.
 
-        Always returns num_particles + num_com_particles points (positions (N, 2), weights (N,)); the set not shown is
-        parked off-screen with zero weight, so the count stays fixed for the viewer and for recorded trajectories.
+        Always returns num_particles + num_com_particles points (positions (N, 2), weights (N,)): the cart-centre guesses
+        first, then the CoM guesses (see `belief_viz_groups`). Before localization the CoM guesses are parked off-screen
+        with zero weight, so the count stays fixed for the viewer and for recorded trajectories.
         """
         if self.belief is None:
             return None
@@ -97,12 +98,20 @@ class PosComBeliefController(BeliefAwareController):
         if self.belief.localized:
             state = self.belief.pos.full_states(self.current_state, self.belief.mean_object_state()[None])[0]
             com_xy = self.task.belief_viz_positions(com.particles, state)
-            xy = np.concatenate([np.tile(HIDDEN_XY, (pos.num_particles, 1)), com_xy])
-            w = np.concatenate([np.zeros(pos.num_particles), com.weights])
+            com_w = com.weights
         else:
-            xy = np.concatenate([pos.xy, np.tile(HIDDEN_XY, (com.num_particles, 1))])
-            w = np.concatenate([pos.weights, np.zeros(com.num_particles)])
-        return xy, w
+            com_xy = np.tile(HIDDEN_XY, (com.num_particles, 1))
+            com_w = np.zeros(com.num_particles)
+        return np.concatenate([pos.xy, com_xy]), np.concatenate([pos.weights, com_w])
+
+    def belief_viz_groups(self) -> np.ndarray:
+        """Which of the task's belief geoms draws each `belief_viz` point: 0 = cart (position), 1 = CoM disc."""
+        cfg = self.task.config
+        if self.belief is not None:
+            num_pos, num_com = self.belief.pos.num_particles, self.belief.com.num_particles
+        else:
+            num_pos, num_com = cfg.num_particles, cfg.num_com_particles
+        return np.concatenate([np.zeros(num_pos, dtype=int), np.ones(num_com, dtype=int)])
 
     # ------------------------------------------------------------------ planning (hooks into Controller.update_action)
     def _pre_optimization(self) -> None:

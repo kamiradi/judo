@@ -140,7 +140,14 @@ class ControllerNode(DoraNode):
         belief = belief_viz() if callable(belief_viz) else None
         if belief is not None:
             xy, weights = belief
-            self.node.send_output("belief", pa.array(np.concatenate([xy, weights[:, None]], axis=-1).flatten()))
+            columns = [xy, weights[:, None]]
+            # optional: which of the task's belief geoms draws each particle (see `belief_geom_name`)
+            belief_viz_groups = getattr(self.controller, "belief_viz_groups", None)
+            groups = np.asarray(belief_viz_groups(), dtype=float) if callable(belief_viz_groups) else None
+            if groups is not None and len(groups) == len(xy):
+                columns.append(groups[:, None])
+            table = np.concatenate(columns, axis=-1)
+            self.node.send_output("belief", pa.array(table.flatten()), metadata={"columns": str(table.shape[1])})
 
     @on_event("INPUT", "states")
     def update_states(self, event: dict) -> None:
