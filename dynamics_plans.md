@@ -95,9 +95,9 @@ offset (as in the CoM task). Run it with `--task pos_com`; the baselines are in 
 - **Stage 1:** `POS_COM_STAGE_1`, one parameter at a time.
 - **Stage 2:** a grid over the stage 1 movers × K×M. Fill in `POS_COM_STAGE_2` and then `TUNED` in
   `scripts/baselines_pos_com/__init__.py`.
-- **Stage 3:** 11 entries:
+- **Stage 3:** 12 entries:
   - **bounds:** oracle, oracle_position, oracle_com, blind
-  - **standard baselines:** certainty_equivalent, posterior_sampling, no_info
+  - **standard baselines:** certainty_equivalent, map, posterior_sampling, no_info
   - **method ablations:** no_pos_info, no_com_info, ungated
   - **ours**
 

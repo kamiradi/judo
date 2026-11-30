@@ -8,7 +8,7 @@ from judo.belief.dynamics_energy import (
     info_gain_from_energy,
 )
 from judo.belief.parameter_belief import ParameterBelief
-from judo.belief.particle_filter import ParticleBelief
+from judo.belief.particle_filter import ParticleBelief, weighted_mode
 from judo.belief.pos_com_belief import PosComBelief
 
 __all__ = [
@@ -23,4 +23,5 @@ __all__ = [
     "expected_info_gain_dynamics",
     "info_gain_from_energy",
     "predicted_contact",
+    "weighted_mode",
 ]

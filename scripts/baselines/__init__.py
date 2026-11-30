@@ -27,6 +27,7 @@ ORDER = [
     "oracle",
     "blind",
     "certainty_equivalent",
+    "map",
     "posterior_sampling",
     "no_info",
     "ours",

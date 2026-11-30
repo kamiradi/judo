@@ -17,6 +17,29 @@ def systematic_resample(weights: np.ndarray, num_samples: int) -> np.ndarray:
     return np.searchsorted(cdf, positions)
 
 
+def weighted_mode(points: np.ndarray, weights: np.ndarray) -> int:
+    """Index of the particle at the peak of a weighted Gaussian kernel density estimate (an approximate MAP estimate).
+
+    The highest-weight particle is a poor MAP estimate for a resampled filter: right after resampling every weight is
+    equal, and the evidence is in how the particles cluster. The kernel bandwidth follows Scott's rule per dimension,
+    h_d = std_d * n_eff^(-1 / (D + 4)), with n_eff the effective sample size, so there is no bandwidth to tune.
+
+    Args:
+        points: Particles, shape (N, D).
+        weights: Normalised or unnormalised weights, shape (N,).
+    """
+    points = np.asarray(points, dtype=float).reshape(len(points), -1)
+    w = np.asarray(weights, dtype=float)
+    w = w / w.sum()
+    n_eff = 1.0 / np.sum(w**2)
+    mean = w @ points
+    std = np.sqrt(w @ (points - mean) ** 2)
+    bandwidth = np.maximum(std * n_eff ** (-1.0 / (points.shape[1] + 4)), 1e-9)  # floor: a fully collapsed belief
+    z = (points[:, None, :] - points[None, :, :]) / bandwidth
+    density = np.exp(-0.5 * np.sum(z**2, axis=-1)) @ w
+    return int(np.argmax(density))
+
+
 class ParticleBelief:
     """Weighted particles over an object's planar state [x, y, vx, vy].
 

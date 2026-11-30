@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from judo.belief import ContactEnergyParams, contact_energy, expected_info_gain
+from judo.belief import ContactEnergyParams, contact_energy, expected_info_gain, weighted_mode
 from judo.controller import make_controller
 from judo.controller.belief_controller import BeliefAwareController
 from judo.simulation.mj_simulation import MJSimulation
@@ -74,3 +74,21 @@ def test_belief_controller_end_to_end(temp_np_seed) -> None:  # noqa: ANN001
         xy, w = ctrl.belief_viz()
         assert xy.shape == (ctrl.task.config.num_particles, 2)
         assert np.isclose(w.sum(), 1.0)
+
+
+def test_weighted_mode_picks_the_likely_cluster() -> None:
+    """The MAP baseline's mode sits in the most probable cluster, where the mean of a two-cluster belief does not."""
+    rng = np.random.default_rng(0)
+    big = np.array([1.0, 0.0]) + 0.05 * rng.standard_normal((70, 2))
+    small = np.array([-1.0, 0.0]) + 0.05 * rng.standard_normal((30, 2))
+    points = np.concatenate([big, small])
+
+    equal = np.full(100, 0.01)  # e.g. right after resampling: the evidence is in how the particles cluster
+    assert np.linalg.norm(points[weighted_mode(points, equal)] - [1.0, 0.0]) < 0.2
+    assert np.linalg.norm(equal @ points - [1.0, 0.0]) > 0.5  # the mean is between the clusters
+
+    favour_small = np.concatenate([np.full(70, 1.0), np.full(30, 10.0)])  # weights outweigh the head count
+    assert np.linalg.norm(points[weighted_mode(points, favour_small)] - [-1.0, 0.0]) < 0.2
+
+    collapsed = np.tile([0.3, -0.2], (50, 1))  # a fully collapsed belief has no spread
+    np.testing.assert_allclose(collapsed[weighted_mode(collapsed, np.ones(50))], [0.3, -0.2])

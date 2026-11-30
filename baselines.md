@@ -34,6 +34,7 @@ about which of its specific ingredients earn their place:
 | B0 | Oracle (upper bound) | Plans against the true cart state (`current_state` already contains it) | `oracle.py` (controller subclass) |
 | B1 | Blind (lower bound) | Belief propagated but never updated by touch | `blind.py` (controller subclass) |
 | B2 | Certainty-equivalent MPPI | Same particle filter; plans against the belief mean only | `certainty_equivalent.py` (controller subclass) |
+| B2b | MAP MPPI | Same filter; plans against the belief's mode (peak of a weighted kernel density over the particles) | `map.py` (controller subclass) |
 | B3 | Posterior-sampling MPPI | Same filter; one sampled guess per planning step | `posterior_sampling.py` (`task.num_plan_particles=1`) |
 | B4 | Expected-reward MPPI | Same filter; averages over M guesses, no information term | `no_info.py` (`task.w_info=0`) |
 | B5 | MPPI + generic information term | See the open options below | Not yet |
@@ -42,7 +43,7 @@ about which of its specific ingredients earn their place:
 Each baseline is one module with its overrides and, where needed, a `BeliefAwareController` subclass passed to
 `make_controller(controller_cls=...)`, so judo itself is unchanged. Run them with
 `python scripts/ablate_uncertain_push.py --stage 3` and plot with `scripts/plot_ablations.py`.
-Single-guess baselines (B0, B2, B3) get 480 MPPI sequences to match the 32 × 15 rollouts of the belief-averaged ones.
+Single-guess baselines (B0, B2, B2b, B3) get 480 MPPI sequences to match the 32 × 15 rollouts of the belief-averaged ones.
 
 ## Open decision 1: which competitor B5 is
 
@@ -116,6 +117,7 @@ There is no "defaults" entry; the defaults are compared in stages 1 and 2.
 | Oracle (upper bound) | Plans with the true CoM (`true_com`, logged by the sim) |
 | Blind (lower bound) | Belief never updated: averages its plan over 5 guesses drawn from the prior disk |
 | Certainty-equivalent | Same filter; plans with the belief's weighted-mean CoM only (before contact: the cart's centre) |
+| MAP | Same filter; plans with the belief's most likely CoM (peak of a weighted kernel density over the particles) |
 | Posterior sampling | Same filter; plans with one CoM drawn from the belief, redrawn every planning step |
 | Expected reward, no info term | Same filter; averages over 5 guesses, `w_info` = 0 |
 | Ours | Same filter; averages over 5 guesses, plus the information term |
