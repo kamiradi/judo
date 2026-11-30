@@ -25,6 +25,7 @@ Usage (from the repo root, inside the pixi shell):
     python scripts/ablate_uncertain_push.py --task pos_com --stage 3 --only ours --only oracle --only blind --seeds 1
     python scripts/ablate_uncertain_push.py --task pos_com --stage 0                 # oracle control check (15 s)
     python scripts/ablate_uncertain_push.py --task pos_com --stage 0 --only baseline --duration 30
+    python scripts/ablate_uncertain_push.py --task pos_com --stage 2 --seeds 20 --duration 30
 
 Output, in out/ablations/<timestamp>_<task>_stage<N>/:
     run_config.json          baseline, ablations, seeds, duration, git commit
@@ -322,8 +323,32 @@ POS_COM_STAGE_1 = [
     *sweep("optimizer.temperature", [0.01, 0.2]),  # how greedily MPPI picks among the sampled actions
 ]
 
-# Stage 2: fill in after stage 1 (a grid over the stage 1 movers, crossed with the K x M split).
-POS_COM_STAGE_2: list[tuple[str, dict]] = []
+# Stage 2: a grid over the stage 1 settings that may help, crossed with the K x M split. Reasoning:
+#   w_pusher_proximity - a weaker pull to the point behind the cart leaves room for off-centre, turning pushes.
+#   w_info_pos         - a stronger contact info term was slower but solved more starts given time.
+#   num_particles      - 300 was the fastest to succeed; 30 lost the cart (phantom carts), so the filter size matters.
+#   K x M              - more control sequences vs more guesses on the same ~480-rollout budget.
+# Fixed: the gate (localized_std is part of the method; stage 3 ablates it as `ungated`), the CoM settings (w_info_com,
+# num_com_particles: no effect, as learning the CoM barely changes success here), temperature (0.2 hurt, 0.01 no gain),
+# horizon and process noise (no gain). Run with 20 seeds and --duration 30 (success_time <= 15 gives the 15 s result).
+POS_COM_STAGE_2_SPLITS = {"48x10": (48, 10), "32x15": (32, 15)}
+POS_COM_STAGE_2_CELLS = [
+    (f"{name},KxM={split}", {**overrides, "optimizer.num_rollouts": k, "task.num_plan_particles": m})
+    for name, overrides in grid(
+        {
+            "task.w_pusher_proximity": [0.5, 2.0],
+            "task.w_info_pos": [10.0, 25.0],
+            "task.num_particles": [100, 300],
+        }
+    )
+    for split, (k, m) in POS_COM_STAGE_2_SPLITS.items()
+]
+POS_COM_STAGE_2 = [
+    ("baseline", {}),
+    *[  # the all-baseline cell is "baseline" above
+        (name, cell) for name, cell in POS_COM_STAGE_2_CELLS if any(POS_COM_BASELINE[k] != v for k, v in cell.items())
+    ],
+]
 
 POS_COM_STAGES = {0: POS_COM_STAGE_0, 1: POS_COM_STAGE_1, 2: POS_COM_STAGE_2, 3: POS_COM_STAGE_3}
 

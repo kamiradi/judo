@@ -109,3 +109,44 @@ seeds, and stage 1 sweeps it.
 **Expectation:** separation will most likely come from the position part (hard starts), as in the position task. The
 CoM part may add little, as in the CoM task. Under the fixed ~480-rollout budget some loss against the single-latent
 tasks is expected and accepted.
+
+**Results so far** (all runs in `out/ablations/`):
+- **Oracle control check, stage 0** (`20261129-215411_pos_com_stage0`, 10 seeds; `20261129-221351_pos_com_stage0`,
+  30 s). Turning the cart at the goal looked slow when watched live. Was the episode length or the pusher-proximity
+  term limiting the oracle?
+  - The oracle solves 9/10 in 15 s. Every success comes by 10.2 s, and 30 s changes nothing.
+  - The one failure (seed 6) ends far from the goal, so it isn't a turn stalled at the goal.
+  - Without the proximity term the pusher never reaches the cart (0/10), even with a 2 s horizon. The term stays.
+  - At 0.5 the oracle still solves 9/10, slightly slower.
+- **Gate, 1 seed, 30 s** (`20261129-222726_pos_com_stage3`): wiring confirmed.
+  - Ours: localized at 1.4 s, CoM identified at 4.6 s, success at 7.3 s.
+  - Oracle: success at 4.8 s.
+  - Blind: lost the cart and failed.
+- **Stage 1, 10 seeds, 30 s** (`20261129-234815_pos_com_stage1`): read success_time <= 15 s for the 15 s result.
+  - **Most settings are within noise.** Paired against the default at 15 s, every setting wins or loses at most 2 seeds
+    net.
+  - **Clear negatives:**
+    - temperature 0.2: solves 2/10 and loses 4 seeds.
+    - num_particles 30: loses the cart 3 times (phantom carts).
+  - **Possible positives:**
+    - w_pusher_proximity 0.5: 7/10 at 15 s, 9/10 at 30 s.
+    - w_info_pos 25: 5/10 at 15 s, 8/10 at 30 s.
+    - num_particles 300: 7/10, the fastest, with a median success time of 6.8 s.
+  - **Failures are mostly control failures.** In almost every failure the belief ends within ~1 cm of the cart. Most
+    failures end away from the goal rather than stuck on the angle at the goal. Seed 6 is solved by only 2 of 21
+    settings, and the oracle fails it too.
+  - **The time limit binds for ours but not for the oracle.** Ours has a median success time of ~9-10 s, against ~5 s
+    for the oracle, because localizing comes first. 30 s adds up to 3 successes per setting.
+- **Limitation (accepted 2026-11-30): learning the CoM barely matters in this task.**
+  - With localized_std 0.01 the gate never opens, because the position std floors at ~0.015 m. The CoM stays at its
+    prior, yet this setting solves 7/10. With the default gate the CoM error falls to 0.01-0.10 m.
+  - w_info_com 0 and 5 make no difference.
+  - The likely reason: replanning every 0.04 s with the yaw observed corrects model error through feedback. Some
+    model errors don't need to be adapted to online.
+  - This matches the CoM task: the oracle beat blind, but no filtering method recovered that gap.
+  - Not pursued: a wider true CoM range (com_radius 0.2) or a reshaped prior. Changing only the belief prior wouldn't
+    change how much the CoM matters.
+- **Stage 2:** `POS_COM_STAGE_2`, defined in `scripts/ablate_uncertain_push.py`. The grid is w_pusher_proximity
+  {0.5, 2} × w_info_pos {10, 25} × num_particles {100, 300} × K×M {48×10, 32×15}. 16 configs, 20 seeds, run at 30 s.
+- **Time limit for the paper:** not yet decided. All three tasks should share one limit. If it is 30 s, re-run the
+  position and CoM stage 3 at 30 s. The position task needs re-running anyway once it gets the yaw goal.
