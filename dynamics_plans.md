@@ -166,3 +166,50 @@ tasks is expected and accepted.
     at 15 s, then paired wins minus losses, then median time to success. It is a tie with w_info_pos 10 up to the median
     time (10.8 vs 11.3 s), so read the info-term weight as a weak choice.
   - **Caveat:** stage 3 uses seeds 0–29, and tuning used seeds 0–19. Only ours was tuned.
+- **Stage 3, 30 seeds, 30 s** (`20261130-024440_pos_com_stage3`, 12 baselines, ~480 rollouts each). Paired wins and
+  losses are against ours. p is an exact two-sided sign test. "Hard" means position prior error > 0.5 m (17 of the 30
+  seeds).
+
+  | Baseline | by 30 s | by 15 s | W/L vs ours (30 s) | Hard starts (30 s) | Median time to success |
+  |---|---|---|---|---|---|
+  | Oracle (knows position + CoM) | 29/30 | 28/30 | 6/0 (p 0.03) | 16/17 | 7.0 s |
+  | Oracle position (knows position, filters CoM) | 27/30 | 20/30 | 7/3 | 16/17 | 8.8 s |
+  | Oracle CoM (knows CoM, filters position) | 24/30 | 21/30 | 5/4 | 13/17 | 10.3 s |
+  | Blind | 0/30 | 0/30 | 0/23 | 0/17 | — |
+  | Certainty equivalent (means) | 18/30 | 15/30 | 2/7 (p 0.18) | 7/17 | 8.2 s |
+  | MAP (modes) | 16/30 | 12/30 | 2/9 (p 0.07) | 8/17 | 9.1 s |
+  | Posterior sampling | **26/30** | **23/30** | 5/2 (p 0.45) | 14/17 | 9.6 s |
+  | No info terms (λ = 0) | 17/30 | 15/30 | 0/6 (p 0.03) | 7/17 | 10.3 s |
+  | No contact info | 19/30 | 15/30 | 2/6 | 9/17 | 10.5 s |
+  | No CoM info | 25/30 | 19/30 | 3/1 | 14/17 | 10.2 s |
+  | Ungated | 19/30 | 15/30 | 2/6 | 8/17 | 10.6 s |
+  | **Ours** | **23/30** | **18/30** | — | 11/17 | 10.8 s |
+
+  - **The information term helps, through contact.**
+    - Ours beats λ = 0 on 6 seeds and loses none at 30 s (p 0.03). At 15 s it is 4/1, which is not significant.
+    - Dropping only the contact term loses 6/2. Dropping only the CoM term changes nothing (3/1 the other way), in line
+      with the CoM limitation above.
+  - **Averaging over the belief alone does not beat the point estimates (H1 not supported here).** λ = 0 (17/30) ties
+    certainty equivalence (18/30) and MAP (16/30). Ours beats those only with the information term on.
+  - **Posterior sampling is the strongest non-oracle method: 26/30, and 23/30 by 15 s.**
+    - It is ahead of ours on 5 seeds and behind on 2. The difference is not significant, but it points the wrong way.
+    - The CoM task's stage 3 showed the same: posterior sampling was its best non-oracle method.
+    - Likely reasons:
+      - On the same budget it searches 10× more control sequences (480 × 1 vs 48 × 10), in a task that stage 1 showed
+        to be control-limited.
+      - Redrawing a guess every step already explores.
+    - Untested: ours at a matched number of control sequences (480 × 10 is 10× the compute), or posterior sampling at
+      48 sequences.
+  - **The gate mainly improves the CoM estimate.**
+    - Ungated: final CoM error 0.076 m on average, against 0.035 m for ours.
+    - Success: 19/30 vs 23/30 (2/6, p 0.29), not significant.
+  - **Position uncertainty is what costs success.**
+    - Knowing the position (oracle position, 27/30) is worth more than knowing the CoM (oracle CoM, 24/30). Ours is at
+      23/30.
+    - The gap to the oracle is on hard starts: ours 11/17, the oracle 16/17.
+  - **Time:** ours goes from 18/30 by 15 s to 23/30 by 30 s, while the oracle goes from 28 to 29. Localizing first is
+    what costs time.
+  - **Caveats:**
+    - Tuning used seeds 0–19, and only ours was tuned. All baselines share TUNED's pusher-proximity and particle
+      settings.
+    - The oracle's "lost belief" count is meaningless: its beliefs run for logging only.
