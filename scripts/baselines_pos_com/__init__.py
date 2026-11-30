@@ -21,9 +21,20 @@ The ladder has three parts:
     method ablations    no_pos_info, no_com_info (drop one information term), ungated (CoM updated from the start)
 """
 
-# The tuned method: EMPTY until stage 2, so every baseline runs the code defaults for now (the implementation check).
-# Set from POS_COM stage 2 (out/ablations/<run>), with a comment per setting as in scripts/baselines_com/__init__.py.
-TUNED: dict = {}
+# The tuned method, picked from pos_com stage 2 (out/ablations/20261130-014635_pos_com_stage2, 20 seeds, 30 s episodes):
+# the most successes at 30 s; ties broken by successes within 15 s, then paired wins minus losses against the defaults,
+# then median time to success. Results and the full ranking are in dynamics_plans.md.
+#   w_pusher_proximity 0.5   a weaker pull to the point behind the cart: the one clear mover across the grid
+#   w_info_pos 25            stronger contact info term; won the final tie-break against 10 (its effect is small)
+#   num_particles 100        code default; 300 was not clearly better
+#   48 sequences x 10 guesses code default; 32 x 15 was not clearly better
+TUNED = {
+    "task.w_pusher_proximity": 0.5,
+    "task.w_info_pos": 25.0,
+    "task.num_particles": 100,
+    "optimizer.num_rollouts": 48,
+    "task.num_plan_particles": 10,
+}
 
 # Single-guess planners get the same rollout budget as the belief-averaged ones (K x M = 48 x 10 at the defaults).
 SINGLE_GUESS = {"task.num_plan_particles": 1, "optimizer.num_rollouts": 480}

@@ -150,3 +150,19 @@ tasks is expected and accepted.
   {0.5, 2} × w_info_pos {10, 25} × num_particles {100, 300} × K×M {48×10, 32×15}. 16 configs, 20 seeds, run at 30 s.
 - **Time limit for the paper:** not yet decided. All three tasks should share one limit. If it is 30 s, re-run the
   position and CoM stage 3 at 30 s. The position task needs re-running anyway once it gets the yaw goal.
+- **Stage 2, 20 seeds, 30 s** (`20261130-014635_pos_com_stage2`, 16 configs):
+  - **w_pusher_proximity 0.5 is the one clear mover.** Pooled over the grid it solves 119/160 (74%), against 85/140
+    (61%) at 2.0. The top 7 cells all use 0.5.
+  - **The other parameters are small effects.** Pooled success:
+    - w_info_pos 25: 106/160, against 98/140 at 10.
+    - num_particles 300: 107/160, against 97/140 at 100.
+    - K×M 32×15: 105/160, against 99/140 at 48×10.
+  - **Best cells:**
+    - proximity 0.5 / w_info_pos 25 / 100 particles / 48×10: 17/20 at 30 s, 13/20 at 15 s, 7/1 paired against the
+      defaults, 9/11 hard starts.
+    - The same with w_info_pos 10: 17/20 and 13/20, 6/0.
+    - The defaults: 11/20 and 10/20, 4/11 hard starts.
+  - **TUNED** (in `scripts/baselines_pos_com/__init__.py`): the first of those two. Ranked by successes at 30 s, then
+    at 15 s, then paired wins minus losses, then median time to success. It is a tie with w_info_pos 10 up to the median
+    time (10.8 vs 11.3 s), so read the info-term weight as a weak choice.
+  - **Caveat:** stage 3 uses seeds 0–29, and tuning used seeds 0–19. Only ours was tuned.
