@@ -18,6 +18,7 @@ Shared rules, so the comparison is fair:
 The ladder has three parts:
     bounds              oracle (knows position and CoM), oracle_position, oracle_com (knows one of the two), blind
     standard baselines  certainty_equivalent, map, posterior_sampling, no_info
+    diagnostic          posterior_sampling_k48 (posterior sampling with ours' K, not compute-matched)
     method ablations    no_pos_info, no_com_info (drop one information term), ungated (CoM updated from the start)
 """
 
@@ -48,6 +49,7 @@ ORDER = [
     "certainty_equivalent",
     "map",
     "posterior_sampling",
+    "posterior_sampling_k48",
     "no_info",
     "no_pos_info",
     "no_com_info",

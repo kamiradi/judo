@@ -457,6 +457,7 @@ BASELINE_LABELS = {
         "certainty_equivalent": "plan with\nmeans",
         "map": "plan with\nmodes",
         "posterior_sampling": "plan with one\nsampled pair",
+        "posterior_sampling_k48": "one sampled\npair, K = 48",
         "no_info": "average pairs,\nno info terms",
         "no_pos_info": "ours without\ncontact info",
         "no_com_info": "ours without\nCoM info",
