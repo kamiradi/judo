@@ -232,7 +232,7 @@ def plot_belief_error(
 def plot_belief_error_side(configs: dict, sources: dict, out: Path, stat: str, stem: str) -> None:
     """Combined condition: position error (left) and CoM error (right) side by side, one column wide."""
     traces = {d: load_traces(d) for d in set(sources.values())}
-    fig, axs = plt.subplots(1, 2, figsize=(COLUMN_WIDTH, 1.75))
+    fig, axs = plt.subplots(1, 2, figsize=(COLUMN_WIDTH, 1.3))
     for ax, (field, ylabel, _) in zip(axs, BELIEF_PANELS, strict=True):
         plot_belief_panel(ax, field, configs, sources, traces, stat)
         ax.set_xlabel("Time (s)")
