@@ -213,3 +213,51 @@ tasks is expected and accepted.
     - Tuning used seeds 0–19, and only ours was tuned. All baselines share TUNED's pusher-proximity and particle
       settings.
     - The oracle's "lost belief" count is meaningless: its beliefs run for logging only.
+  - **Posterior sampling diagnostic** (`20261130-125324_pos_com_stage3`, `posterior_sampling_k48`): run at ours' K = 48
+    control sequences (48 × 1, a tenth of the rollouts), it still gets 26/30 at 30 s (19/30 by 15 s) and is ahead of
+    ours 5/2. So the extra control sequences only buy speed; they don't explain the lead. Left out of the extended
+    abstract until it is understood.
+
+## The three paper conditions at 30 s (2026-12-01)
+
+**The position condition is redefined.** The old position task (`uncertain_cylinder_push`) has a cart that can't
+rotate, a pusher that barely grips it and a position-only goal, so it is not the same task as the other two. The
+paper's position condition is now **the joint task with the CoM known** (`--task pos_pose`,
+`scripts/baselines_pos_pose/`):
+- the same scene, pose goal, starts, position prior, IMU yaw and random CoM offset per seed as the combined task
+- every method's CoM belief pinned to the true CoM (`pin_com_to_truth`)
+- the joint task's TUNED, not retuned
+
+A seed is the same episode setup in the position and combined conditions: the oracle's seed 0 matches exactly. The
+CoM condition shares the start pose and true CoM. The old position-task results above and in `baselines.md` are from
+the earlier, position-only version.
+
+**Runs, all 30 seeds and 30 s, six methods:**
+- Position: `20261201-061659_pos_pose_stage3`
+- CoM: `20261201-064620_com_stage3`
+- Combined: the six from `20261130-024440_pos_com_stage3`
+
+Paper figures from these runs are in `out/paper_figures_30s/`.
+
+**Success at 30 s (by 15 s), with ours' paired wins/losses against each method at 30 s:**
+
+| Method | Position | CoM | Combined |
+|---|---|---|---|
+| Oracle | 29 (28), 1/6 | 30 (29), 0/4 | 29 (28), 0/6 |
+| Blind | 0 (0), 24/0 | 25 (23), 3/2 | 0 (0), 23/0 |
+| CE-MPPI | 16 (16), **10/2, p 0.04** | 26 (26), 3/3 | 18 (15), 7/2, p 0.18 |
+| MAP-MPPI | 17 (15), **8/1, p 0.04** | 28 (25), 1/3 | 16 (12), 9/2, p 0.07 |
+| λ = 0 | 22 (21), 5/3, p 0.73 | 25 (23), 2/1 | 17 (15), **6/0, p 0.03** |
+| **Ours** | **24 (21)** | **26 (25)** | **23 (18)** |
+
+Hard starts (prior error > 0.5 m, 17 seeds), ours against CE, MAP and λ = 0: position 13 vs 7, 8 and 9; combined 11 vs
+7, 8 and 7.
+
+- **Position condition:** ours beats both point estimates (CE and MAP) significantly. Against λ = 0 the gap is small
+  (5/3), so here the gain comes mostly from averaging over the belief, not from the information term. That is the
+  reverse of the combined condition.
+- **CoM condition:** nothing separates, as at 15 s. Ordinary pushes already reveal the CoM.
+- **Combined condition:** the information term is what separates ours (6/0 against λ = 0). The point estimates are
+  below ours, but not significantly.
+- **Ours across conditions (same seeds):** position 24 vs combined 23 (5/4), and CoM 26 vs combined 23 (6/3). Adding
+  the CoM uncertainty on top of position uncertainty costs ours almost nothing, which fits H3's rewording.

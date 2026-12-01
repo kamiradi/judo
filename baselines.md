@@ -1,5 +1,9 @@
 # Baselines for `uncertain_cylinder_push`: why this method?
 
+> **Note (2026-12-01):** the paper's position condition is no longer this task. It is now the joint task with the CoM
+> known (`--task pos_pose`; see `dynamics_plans.md`, "The three paper conditions at 30 s"). The results in this file
+> are from this earlier task: a cart that can't rotate, a position-only goal, and 15 s episodes.
+
 These are open notes, not decisions. They answer the question "why this method over an MPPI controller with an
 information-gain term in the cost objective?"
 
