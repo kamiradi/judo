@@ -333,11 +333,22 @@ METHOD_NOTES = {
     "ours": "same filter; averages the task reward over sampled guesses and adds the information-gain term(s); in "
     "the combined condition the CoM term (and CoM update) is gated until the position belief is localised",
 }
-CONDITION_NOTES = {
-    "position": "touch only (contact flag and contact point); latent: cart x-y position",
+# What is observed and latent, per runner task key (run_config["task_key"]) of the condition's runs.
+TASK_NOTES = {
+    "position": "legacy position task (non-rotating cart): touch only (contact flag and contact point); latent: cart "
+    "x-y position",
+    "pos_pose": "touch plus the cart's yaw and yaw rate (an IMU); latent: cart x-y position; the CoM offset (random "
+    "per seed, as in the other conditions) is known",
     "com": "cart pose observed; latent: CoM offset from the geometric centre",
     "pos_com": "touch plus the cart's yaw and yaw rate (an IMU); latent: cart x-y position and CoM offset",
 }
+
+
+def run_task_key(sources: dict[str, Path]) -> str:
+    """The runner task key shared by a condition's runs ('position', 'pos_pose', 'com' or 'pos_com')."""
+    keys = {json.loads((d / "run_config.json").read_text()).get("task_key", "position") for d in set(sources.values())}
+    assert len(keys) == 1, f"A condition's runs come from different tasks: {sorted(keys)}"
+    return keys.pop()
 
 
 def rollout_budget(run_dir: Path, name: str) -> str:
@@ -348,12 +359,8 @@ def rollout_budget(run_dir: Path, name: str) -> str:
 
 
 def goal_text(sources: dict[str, Path]) -> str:
-    """The success criterion of the task the runs used (the position task has a position-only goal).
-
-    Update this when the position task gets the pose goal (position + yaw), as planned.
-    """
-    tasks = {json.loads((d / "run_config.json").read_text())["task"] for d in set(sources.values())}
-    if tasks == {"uncertain_cylinder_push"}:
+    """The success criterion of the task the runs used (only the legacy position task has a position-only goal)."""
+    if run_task_key(sources) == "position":
         return "cart within 0.3 m of the goal position (position only, no yaw requirement)"
     return "cart within 0.3 m of the goal position and within yaw_tol (0.1 rad by default) of the goal yaw, at once"
 
@@ -384,7 +391,7 @@ def write_readme(data: dict, sources: dict, durations: dict, out: Path) -> None:
         seeds = sorted({s for d in set(sources[key].values()) for s in run_cfg[d]["seeds"]})
         missing = ", ".join(METHODS[n] for n in METHODS if n not in data[key]) or "none"
         lines.append(
-            f"| {label} | {CONDITION_NOTES[key]} | {', '.join(f'`out/ablations/{d}`' for d in dirs)} | "
+            f"| {label} | {TASK_NOTES[run_task_key(sources[key])]} | {', '.join(f'`out/ablations/{d}`' for d in dirs)} | "
             f"{durations[key]:.0f} s | {seeds[0]}-{seeds[-1]} (n = {len(seeds)}) | {missing} |"
         )
     if len(set(durations.values())) > 1:

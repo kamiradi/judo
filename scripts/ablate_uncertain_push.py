@@ -2,10 +2,13 @@
 
 """Headless ablations for the uncertain cylinder push tasks: which parameters raise the success rate?
 
-Three tasks, chosen with --task:
+Four tasks, chosen with --task:
     position  `uncertain_cylinder_push`          the cart's position is unknown (state uncertainty)
     com       `uncertain_com_cylinder_push`      the cart's centre of mass is unknown (dynamics uncertainty)
     pos_com   `uncertain_pos_com_cylinder_push`  both are unknown; the CoM is only estimated once the cart is localized
+    pos_pose  `uncertain_pos_com_cylinder_push`  the joint task with the CoM known: position uncertainty with the same
+                                                 scene and pose goal as com / pos_com (stage 3 only; the paper's
+                                                 position condition, see scripts/baselines_pos_pose/)
 
 Read this file top to bottom:
     BASELINE / COM_BASELINE / POS_COM_BASELINE  - the reference settings every ablation is compared against.
@@ -26,6 +29,7 @@ Usage (from the repo root, inside the pixi shell):
     python scripts/ablate_uncertain_push.py --task pos_com --stage 0                 # oracle control check (15 s)
     python scripts/ablate_uncertain_push.py --task pos_com --stage 0 --only baseline --duration 30
     python scripts/ablate_uncertain_push.py --task pos_com --stage 2 --seeds 20 --duration 30
+    python scripts/ablate_uncertain_push.py --task pos_pose --stage 3 --seeds 30 --duration 30
 
 Output, in out/ablations/<timestamp>_<task>_stage<N>/:
     run_config.json          baseline, ablations, seeds, duration, git commit
@@ -414,6 +418,19 @@ TASKS = {
         )[0],
         hard_threshold=POS_COM_BASELINE["task.prior_sigma"],
         com_latent=_true_com,
+    ),
+    # The joint task with the CoM known (pinned in every baseline's controller): position uncertainty in the same
+    # world as com / pos_com. Only a stage 3 ladder; the settings are the joint task's TUNED. No CoM trace (known).
+    "pos_pose": TaskSetup(
+        task="uncertain_pos_com_cylinder_push",
+        baseline=POS_COM_BASELINE,
+        stages={3: baseline_ablations("baselines_pos_pose")},
+        latent=_cart_xy,
+        prior_center=lambda sim: np.asarray(sim.task.prior_mean),
+        reference=lambda sim: sim.task.belief_viz_positions(
+            _true_com(sim)[None], np.concatenate([sim.task.data.qpos, sim.task.data.qvel])
+        )[0],
+        hard_threshold=POS_COM_BASELINE["task.prior_sigma"],
     ),
 }
 

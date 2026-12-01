@@ -19,7 +19,7 @@ Writes, into the run folder:
     figures/baselines*.png          stage 3 only: success per baseline, overall and split by prior error
     figures/belief_error.png        stage 3 only: belief error over time per baseline (from belief_error.json)
 
-Works for all three tasks of the runner (run_config["task_key"]: "position", "com" or "pos_com"). Every config is
+Works for all four tasks of the runner (run_config["task_key"]: "position", "com", "pos_com" or "pos_pose"). Every config is
 paired against "baseline", or against "ours" in a run without one (stage 3 of the CoM and joint tasks). For the joint
 task the belief error is the cart position's, with the CoM error in the secondary metrics and a second belief panel.
 
@@ -108,7 +108,7 @@ CONTINUOUS_METRICS = (
 
 
 def task_key(run_config: dict) -> str:
-    """'position', 'com' or 'pos_com' (runs from before the CoM task have no task_key and are position runs)."""
+    """'position', 'com', 'pos_com' or 'pos_pose' (runs from before the CoM task have no task_key and are position runs)."""
     return run_config.get("task_key", "position")
 
 
@@ -464,10 +464,28 @@ BASELINE_LABELS = {
         "ungated": "ours without\nthe gate",
         "ours": "ours: average\n+ gated info",
     },
+    "pos_pose": {
+        "oracle": "oracle\n(knows cart)",
+        "blind": "blind\n(ignores touch)",
+        "certainty_equivalent": "plan with\nmean",
+        "map": "plan with\nmode",
+        "no_info": "average guesses,\nno info term",
+        "ours": "ours: average\n+ info",
+    },
 }
 # What the belief tracks, and what "prior error" means, per task (for axis labels and legends).
-BELIEF_WHAT = {"position": "true cart position", "com": "true CoM", "pos_com": "true cart position"}
-PRIOR_ERROR_WHAT = {"position": "prior error", "com": "CoM offset from centre", "pos_com": "position prior error"}
+BELIEF_WHAT = {
+    "position": "true cart position",
+    "com": "true CoM",
+    "pos_com": "true cart position",
+    "pos_pose": "true cart position",
+}
+PRIOR_ERROR_WHAT = {
+    "position": "prior error",
+    "com": "CoM offset from centre",
+    "pos_com": "position prior error",
+    "pos_pose": "position prior error",
+}
 BOUNDS, OURS = {"oracle", "oracle_position", "oracle_com", "blind"}, {"ours"}
 
 
