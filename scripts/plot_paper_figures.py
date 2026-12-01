@@ -229,6 +229,20 @@ def plot_belief_error(
         save(fig, out / f"{stem}_{suffix}")
 
 
+def plot_belief_error_side(configs: dict, sources: dict, out: Path, stat: str, stem: str) -> None:
+    """Combined condition: position error (left) and CoM error (right) side by side, one column wide."""
+    traces = {d: load_traces(d) for d in set(sources.values())}
+    fig, axs = plt.subplots(1, 2, figsize=(COLUMN_WIDTH, 1.75))
+    for ax, (field, ylabel, _) in zip(axs, BELIEF_PANELS, strict=True):
+        plot_belief_panel(ax, field, configs, sources, traces, stat)
+        ax.set_xlabel("Time (s)")
+        ax.set_ylabel(ylabel)
+    handles, labels = axs[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=False)
+    fig.tight_layout()
+    save(fig, out / stem)
+
+
 # Fraction panels: trace field, threshold (a task config field, read from each run), y label, file suffix.
 FRACTION_PANELS = [
     ("traces", "task.localized_std", "Seeds localised (%)", "position"),
@@ -448,6 +462,8 @@ def write_readme(data: dict, sources: dict, durations: dict, out: Path) -> None:
         + ", ".join(f"{k} {v}" for k, v in lost.items())
         + ". The steps in the curves are individual lost seeds moving.",
         "- `belief_error_pos_com_position.*` and `belief_error_pos_com_com.*` are the same panels on their own.",
+        "- `belief_error_pos_com_side.*` is the same figure with the two panels side by side (position left, CoM",
+        "  right), still one column wide.",
         "",
         "### `belief_error_median_pos_com.pdf/.png` (median and IQR), Position + CoM condition only",
         "",
@@ -497,6 +513,7 @@ def main() -> None:
     write_table(data, args.out)
     plot_success_rates(data, args.out)
     plot_belief_error(data["pos_com"], sources["pos_com"], args.out, "mean", "belief_error_pos_com", inset=False)
+    plot_belief_error_side(data["pos_com"], sources["pos_com"], args.out, "mean", "belief_error_pos_com_side")
     plot_belief_error(
         data["pos_com"], sources["pos_com"], args.out, "median", "belief_error_median_pos_com", inset=True
     )
