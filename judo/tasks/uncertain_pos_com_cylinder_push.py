@@ -96,7 +96,7 @@ class UncertainPosComCylinderPushConfig(CylinderPushConfig):
     goal_yaw: float = 0.0
     w_cart_yaw: float = 1.0
     yaw_tol: float = 0.1
-    w_pusher_proximity: float = 2.0
+    w_pusher_proximity: float = 0.5  # tuned (pos_com stage 2); the ablation runner's baseline pins 2.0
     # priors: position ~ N(prior_mean, prior_sigma^2) around a noisy prior mean; CoM uniform over a disk (radius in m)
     prior_sigma: float = 0.5
     com_radius: float = 0.15
@@ -124,7 +124,7 @@ class UncertainPosComCylinderPushConfig(CylinderPushConfig):
     obs_noise_vel: float = 0.01
     # belief-aware planning: contact info term (on while the position std > info_gate_std, full at 2x) and yaw-dynamics
     # info term (on while localized and the CoM std > com_info_gate_std, full at 2x)
-    w_info_pos: float = 10.0
+    w_info_pos: float = 25.0  # tuned (pos_com stage 2); the ablation runner's baseline pins 10.0
     w_info_com: float = 1.0
     info_gate_std: float = 0.05
     com_info_gate_std: float = 0.02
